@@ -7,7 +7,8 @@ import { useApp } from '../../store/appStore';
 import { useLearning } from '../../store/learningStore';
 import { useSettings } from '../../store/settingsStore';
 import { CardFace } from '../components/Card';
-import { DISCLAIMER } from '../components/Dialog';
+import { AppShell, PageTitle } from '../kit/AppShell';
+import { Icon } from '../kit/Icon';
 
 function ExerciseCard({
   ex,
@@ -50,9 +51,9 @@ function ExerciseCard({
   };
 
   return (
-    <div className="rounded-2xl border border-white/15 bg-black/30 p-3 space-y-2.5">
-      <div className="font-bold text-amber-200">
-        Bài tập {idx + 1}: <span className="text-white">{ex.prompt}</span>
+    <div className="rounded-2xl border border-line/15 bg-then-2 p-3 space-y-2.5">
+      <div className="font-bold text-[#f7d98e]">
+        Bài tập {idx + 1}: <span className="text-trung">{ex.prompt}</span>
       </div>
 
       {ex.kind === 'choice' && ex.cards && (
@@ -72,11 +73,11 @@ function ExerciseCard({
             const cls =
               checked !== null && isThis
                 ? i === ex.correctIndex
-                  ? 'border-emerald-400 bg-emerald-600/35 text-emerald-100'
-                  : 'border-red-400 bg-red-600/35 text-red-100'
+                  ? 'border-ngoc/60 bg-ngoc/35 text-ngoc-sang'
+                  : 'border-son-sang/60 bg-son/35 text-son-sang'
                 : checked !== null && i === ex.correctIndex
-                  ? 'border-emerald-400/70 bg-emerald-700/20'
-                  : 'border-white/15 bg-white/5 hover:bg-white/10';
+                  ? 'border-ngoc/60 bg-ngoc/15'
+                  : 'border-line/15 bg-then hover:bg-then-3';
             return (
               <button
                 key={i}
@@ -101,21 +102,21 @@ function ExerciseCard({
                   key={code}
                   type="button"
                   onClick={() => togglePick(code)}
-                  className={`h-24 w-[68px] rounded-lg transition ${sel ? '-translate-y-2 ring-2 ring-amber-300 shadow-lg' : 'hover:-translate-y-1'}`}
+                  className={`h-24 w-[68px] rounded-lg transition ${sel ? '-translate-y-2 ring-2 ring-vang/70 shadow-lg' : 'hover:-translate-y-1'}`}
                 >
                   <CardFace card={parseCard(code)} fourColor={fourColor} />
                 </button>
               );
             })}
           </div>
-          <button type="button" onClick={checkPick} disabled={picked.length === 0} className="btn-primary min-h-[40px] rounded-xl px-4 text-sm font-extrabold">
+          <button type="button" onClick={checkPick} disabled={picked.length === 0} className="btn-primary min-h-[40px] rounded-xl px-4 text-sm font-bold">
             Kiểm tra
           </button>
         </div>
       )}
 
       {checked !== null && (
-        <div className={`rounded-xl px-3 py-2 text-sm ${checked ? 'bg-emerald-500/20 text-emerald-200' : 'bg-red-500/20 text-red-200'}`}>
+        <div className={`rounded-xl px-3 py-2 text-sm ${checked ? 'bg-ngoc/15 text-ngoc-sang' : 'bg-son/20 text-son-sang'}`}>
           <b>{checked ? 'Chính xác!' : 'Chưa đúng.'}</b> {ex.explanation}
         </div>
       )}
@@ -149,35 +150,27 @@ export function LessonsScreen() {
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-amber-300/20 bg-black/40 px-3 py-2 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn-secondary min-h-[44px] rounded-full px-4 font-bold"
-            onClick={() => (active ? setActive(null) : go('lobby'))}
-          >
-            {active ? '← Danh sách bài' : '← Sảnh'}
+    <AppShell active="play">
+      <PageTitle
+        title={active ? `Bài ${active.id}: ${active.title}` : 'Bài học Tiến Lên'}
+        lead={active ? undefined : `Mười bài ngắn từ luật cơ bản tới mẹo chặt heo. Đã xong ${done.length}/${LESSONS.length} bài.`}
+        actions={
+          <button type="button" className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold" onClick={() => (active ? setActive(null) : go('lobby'))}>
+            <Icon name="back" size={18} />
+            {active ? 'Danh sách bài' : 'Về sảnh'}
           </button>
-          <h1 className="text-lg font-extrabold text-amber-300 sm:text-xl">
-            {active ? `Bài ${active.id}: ${active.title}` : 'Bài học Tiến Lên (10 bài)'}
-          </h1>
-        </div>
-        <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-bold text-emerald-300">
-          Hoàn thành {done.length}/{LESSONS.length}
-        </span>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-3 py-4">
+        }
+      />
+      <div>
         {!active ? (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-emerald-400/30 bg-black/30 p-3.5">
+            <div className="rounded-2xl border border-ngoc/60 bg-then-2 p-3.5">
               <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
-                <span className="text-amber-200">Tiến độ học Tiến Lên Miền Nam</span>
-                <span className="text-emerald-300">{Math.round((done.length / LESSONS.length) * 100)}% ({done.length}/{LESSONS.length} bài)</span>
+                <span className="text-[#f7d98e]">Tiến độ học Tiến Lên Miền Nam</span>
+                <span className="text-ngoc-sang">{Math.round((done.length / LESSONS.length) * 100)}% ({done.length}/{LESSONS.length} bài)</span>
               </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all" style={{ width: `${(done.length / LESSONS.length) * 100}%` }} />
+              <div className="h-2.5 overflow-hidden rounded-full bg-then-3">
+                <div className="h-full rounded-full bg-vang transition-all" style={{ width: `${(done.length / LESSONS.length) * 100}%` }} />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -188,18 +181,18 @@ export function LessonsScreen() {
                     key={l.id}
                     type="button"
                     onClick={() => openLesson(l)}
-                    className={`flex flex-col rounded-2xl border p-4 text-left transition ${isDone ? 'border-emerald-400/45 bg-emerald-950/30 hover:bg-emerald-950/45' : 'border-amber-300/25 bg-black/30 hover:border-amber-300/60 hover:bg-black/45'}`}
+                    className={`flex flex-col rounded-2xl border p-4 text-left transition ${isDone ? 'border-ngoc/60 bg-ngoc/10 hover:bg-ngoc/15' : 'border-vang/35 bg-then-2 hover:border-vang/60 hover:bg-then'}`}
                   >
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-300">Bài {l.id}</span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-vang">Bài {l.id}</span>
                       {isDone ? (
-                        <span className="rounded-full bg-emerald-500/25 px-2 py-0.5 text-xs font-bold text-emerald-300">✓ Đã xong</span>
+                        <span className="rounded-full bg-ngoc/15 px-2 py-0.5 text-xs font-bold text-ngoc-sang">✓ Đã xong</span>
                       ) : (
-                        <span className="text-xs text-slate-400">{l.exercises.length} bài tập</span>
+                        <span className="text-xs text-tro">{l.exercises.length} bài tập</span>
                       )}
                     </div>
-                    <div className="text-lg font-extrabold text-white">{l.title}</div>
-                    <p className="mt-1 text-sm text-slate-300">{l.summary}</p>
+                    <div className="text-lg font-bold text-trung">{l.title}</div>
+                    <p className="mt-1 text-sm text-tro">{l.summary}</p>
                   </button>
                 );
               })}
@@ -207,9 +200,9 @@ export function LessonsScreen() {
           </div>
         ) : (
           <div className="space-y-4">
-            <section className="rounded-2xl bg-black/30 p-4 ring-1 ring-white/10 space-y-2">
-              <p className="text-sm text-amber-100">{active.summary}</p>
-              <ul className="list-disc space-y-1 pl-5 text-sm text-slate-200">
+            <section className="rounded-2xl bg-then-2 p-4 ring-1 ring-line/10 space-y-2">
+              <p className="text-sm text-[#f7d98e]">{active.summary}</p>
+              <ul className="list-disc space-y-1 pl-5 text-sm text-trung/90">
                 {active.points.map((pt, i) => (
                   <li key={i}>{pt}</li>
                 ))}
@@ -218,16 +211,16 @@ export function LessonsScreen() {
 
             {/* Minh hoạ động */}
             {active.demoSteps.length > 0 && (
-              <section className="rounded-2xl border border-amber-300/30 bg-emerald-950/40 p-4">
+              <section className="rounded-2xl border border-vang/35 bg-ngoc/15 p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="font-bold text-amber-200">Minh hoạ trực quan</span>
+                  <span className="font-bold text-[#f7d98e]">Minh hoạ trực quan</span>
                   <div className="flex gap-1.5">
                     {active.demoSteps.map((st, idx) => (
                       <button
                         key={st.label}
                         type="button"
                         onClick={() => setDemoIdx(idx)}
-                        className={`min-h-[32px] rounded-lg px-2.5 text-xs font-bold ${demoIdx === idx ? 'bg-amber-400 text-amber-950' : 'bg-white/10 text-white'}`}
+                        className={`min-h-[32px] rounded-lg px-2.5 text-xs font-bold ${demoIdx === idx ? 'bg-vang text-then' : 'bg-then-3 text-trung'}`}
                       >
                         Ví dụ {idx + 1}
                       </button>
@@ -245,7 +238,7 @@ export function LessonsScreen() {
                         exit={{ opacity: 0 }}
                         className="space-y-2"
                       >
-                        <div className="text-sm font-semibold text-white">{step.label}</div>
+                        <div className="text-sm font-semibold text-trung">{step.label}</div>
                         <div className="flex flex-wrap gap-1.5 py-1">
                           {step.cards.map((c, i) => (
                             <motion.div
@@ -259,7 +252,7 @@ export function LessonsScreen() {
                             </motion.div>
                           ))}
                         </div>
-                        {step.highlight && <div className="text-xs font-bold text-emerald-300">→ {step.highlight}</div>}
+                        {step.highlight && <div className="text-xs font-bold text-ngoc-sang">→ {step.highlight}</div>}
                       </motion.div>
                     );
                   })()}
@@ -269,7 +262,7 @@ export function LessonsScreen() {
 
             {/* Bài tập chấm ngay */}
             <section className="space-y-3">
-              <h2 className="text-lg font-extrabold text-amber-300">Bài tập thực hành</h2>
+              <h2 className="text-lg font-bold text-vang">Bài tập thực hành</h2>
               {active.exercises.map((ex, i) => (
                 <ExerciseCard
                   key={`${active.id}-${i}`}
@@ -286,7 +279,7 @@ export function LessonsScreen() {
                 <button
                   type="button"
                   onClick={() => openLesson(LESSONS[active.id])}
-                  className="btn-primary min-h-[44px] rounded-xl px-5 font-extrabold"
+                  className="btn-primary min-h-[44px] rounded-xl px-5 font-bold"
                 >
                   Sang bài {active.id + 1} →
                 </button>
@@ -294,8 +287,7 @@ export function LessonsScreen() {
             )}
           </div>
         )}
-        <footer className="mt-6 pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

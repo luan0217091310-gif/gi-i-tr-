@@ -1,187 +1,236 @@
-import { motion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LivePhase } from '../../../server/liveTables';
 import { playSfx } from '../../audio/sound';
-import { useSettings } from '../../store/settingsStore';
+import { usePrefersReducedMotion } from '../../ui/kit/preferences';
 import type { TaiXiuRoll } from '../engine/taixiu';
 import { Dice3D } from './Dice3D';
 
+/** Vị trí 3 viên trên đĩa (theo %), xoay khác nhau mỗi phiên cho tự nhiên. */
+function layout(roundId: string): { x: number; y: number; r: number }[] {
+  let h = 0;
+  for (let i = 0; i < roundId.length; i++) h = (h * 31 + roundId.charCodeAt(i)) >>> 0;
+  const j = (k: number) => (((h >> (k * 5)) & 31) / 31 - 0.5) * 2; // -1..1
+  return [
+    { x: 36 + j(0) * 4, y: 38 + j(1) * 4, r: j(2) * 24 },
+    { x: 63 + j(3) * 4, y: 41 + j(4) * 4, r: j(5) * 24 },
+    { x: 49 + j(1) * 4, y: 64 + j(2) * 3, r: j(0) * 24 },
+  ];
+}
+
 /**
- * Đĩa & Bát úp xúc xắc 3D trực quan:
- * - betting (15s): bát đóng kín, đếm ngược nhận cược.
- * - action (3s): hiệu ứng lắc mạnh + âm thanh xóc xúc xắc.
- * - reveal (20s): người chơi kéo nắp bát (chuột hoặc cảm ứng) để nặn từng viên,
- *   hoặc bấm "Mở ngay"; hết 20s nắp bát tự động nhấc mở ra.
+ * Bát xúc xắc:
+ * - Đặt cửa: bát úp kín, hiện đồng hồ; 3 giây cuối bát run nhẹ, nghe xúc xắc lạch cạch.
+ * - Chốt (3 giây): lắc mạnh.
+ * - Mở: tự nhấc nắp, hoặc người chơi kéo nắp ra (chế độ tự nặn bát). Xúc xắc tung lên rồi nảy về chỗ.
  */
 export function DiceBowl({
   phase,
   secLeft,
   roundId,
   roll,
-  onRevealed,
+  manual,
+  onOpened,
 }: {
   phase: LivePhase;
   secLeft: number;
   roundId: string;
   roll: TaiXiuRoll | null;
-  onRevealed?: () => void;
+  manual: boolean;
+  onOpened: () => void;
 }) {
-  const reduced = useSettings((s) => s.reducedMotion);
-  const [opened, setOpened] = useState(false);
-  const [drag, setDrag] = useState({ x: 0, y: 0 });
-  const dragStart = useRef<{ x: number; y: number } | null>(null);
-  const notifiedRef = useRef<string>('');
+  const reduce = usePrefersReducedMotion();
+  const [open, setOpen] = useState(false);
+  const [drag, setDrag] = useState({ x: 0, y: 0, active: false });
+  const [faces, setFaces] = useState<[number, number, number] | null>(null);
+  const [settled, setSettled] = useState(false);
+  const start = useRef<{ x: number; y: number; size: number } | null>(null);
+  const plateRef = useRef<HTMLDivElement>(null);
+  const notified = useRef('');
 
-  // Reset trạng thái nắp bát mỗi khi sang phiên mới
   useEffect(() => {
-    setOpened(false);
-    setDrag({ x: 0, y: 0 });
-    dragStart.current = null;
+    setOpen(false);
+    setDrag({ x: 0, y: 0, active: false });
+    setFaces(null);
+    setSettled(false);
   }, [roundId]);
 
-  // Âm thanh lắc xúc xắc khi vào pha action (3s)
+  // Lắc bát khi vừa chốt: tiếng lạch cạch lặp lại suốt pha lắc
   useEffect(() => {
-    if (phase === 'action') {
-      playSfx('deal');
-      const id = setTimeout(() => playSfx('deal'), 450);
-      return () => clearTimeout(id);
-    }
+    if (phase !== 'action') return;
+    playSfx('rattle');
+    const id = setInterval(() => playSfx('rattle'), 700);
+    return () => clearInterval(id);
   }, [phase, roundId]);
 
-  // Hết thời gian mở bát (<= 1s cuối) -> tự động mở
+  // Dữ liệu bàn được lấy lại mỗi giây (đối tượng roll mới mỗi lần): hẹn giờ chỉ phụ thuộc "đã có kết quả",
+  // không phụ thuộc đối tượng, để mỗi lần lấy dữ liệu không huỷ hẹn giờ đang chạy.
+  const rollRef = useRef(roll);
+  rollRef.current = roll;
+  const openedCb = useRef(onOpened);
+  openedCb.current = onOpened;
+  const hasRoll = !!roll;
+
+  // Bát tự mở: khoảng 1 giây sau khi vào pha mở
   useEffect(() => {
-    if (phase === 'reveal' && secLeft <= 1 && !opened) {
-      setOpened(true);
-      setDrag({ x: 0, y: 0 });
-    }
-  }, [phase, secLeft, opened]);
+    if (phase !== 'reveal' || !hasRoll || open || manual) return;
+    const t = setTimeout(() => setOpen(true), 1000);
+    return () => clearTimeout(t);
+  }, [phase, hasRoll, open, manual, roundId]);
 
+  // Tự nặn mà chưa mở: 2 giây cuối thì nhấc giúp
   useEffect(() => {
-    if (opened && phase === 'reveal' && roll && notifiedRef.current !== roundId) {
-      notifiedRef.current = roundId;
-      playSfx('play');
-      onRevealed?.();
+    if (manual && phase === 'reveal' && hasRoll && !open && secLeft <= 2) setOpen(true);
+  }, [manual, phase, hasRoll, open, secLeft]);
+
+  // Mở nắp: tiếng nhấc bát, xúc xắc tung đổi mặt vài lần rồi dừng ở kết quả
+  useEffect(() => {
+    const r = rollRef.current;
+    if (!open || !r || notified.current === roundId) return;
+    notified.current = roundId;
+    playSfx('slide');
+    // Tự nặn: người chơi đã thấy xúc xắc dưới nắp, không tung lại nữa.
+    if (reduce || manual) {
+      setFaces(r.dice);
+      setSettled(true);
+      openedCb.current();
+      return;
     }
-  }, [opened, phase, roll, roundId, onRevealed]);
+    let n = 0;
+    let done = false;
+    const id = setInterval(() => {
+      n++;
+      if (n >= 7) {
+        clearInterval(id);
+        done = true;
+        setFaces(r.dice);
+        setSettled(true);
+        playSfx('flip');
+        openedCb.current();
+        return;
+      }
+      setFaces([1 + ((n * 2 + 1) % 6), 1 + ((n * 5 + 3) % 6), 1 + ((n * 3 + 2) % 6)] as [number, number, number]);
+    }, 70);
+    return () => {
+      clearInterval(id);
+      if (!done) notified.current = '';
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, roundId, hasRoll]);
 
-  const canPeel = phase === 'reveal' && !!roll && !opened;
+  // Cỡ xúc xắc theo bề ngang bát thật (bát co giãn theo màn 360px tới máy tính).
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(236);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => setBoxW(el.offsetWidth || 236);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const dieSize = Math.round(Math.max(34, Math.min(64, boxW * 0.25)));
 
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!canPeel) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStart.current = { x: e.clientX - drag.x, y: e.clientY - drag.y };
-  };
+  const canPeel = manual && phase === 'reveal' && !!roll && !open;
+  const pos = layout(roundId);
+  const trembling = phase === 'betting' && secLeft <= 3 && secLeft > 0;
+  const lidClass = open ? 'bat-mo' : phase === 'action' ? 'bat-lac' : trembling ? 'bat-run' : '';
+  const dist = Math.hypot(drag.x, drag.y);
 
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!canPeel || !dragStart.current) return;
-    const nx = e.clientX - dragStart.current.x;
-    const ny = e.clientY - dragStart.current.y;
-    setDrag({ x: nx, y: ny });
-    if (Math.hypot(nx, ny) >= 95) {
-      setOpened(true);
-      setDrag({ x: 0, y: 0 });
-      dragStart.current = null;
-    }
-  };
-
-  const onPointerUp = () => {
-    if (!canPeel || !dragStart.current) return;
-    dragStart.current = null;
-    if (Math.hypot(drag.x, drag.y) < 95) {
-      setDrag({ x: 0, y: 0 });
-    }
-  };
-
-  const outcomeBadge =
-    opened && roll
-      ? roll.outcome === 'triple'
-        ? { text: `BÃO ${roll.dice[0]}-${roll.dice[1]}-${roll.dice[2]} (${roll.total})`, cls: 'bg-amber-400 text-amber-950' }
-        : roll.outcome === 'tai'
-          ? { text: `TÀI · ${roll.total} điểm`, cls: 'bg-red-600 text-white' }
-          : { text: `XỈU · ${roll.total} điểm`, cls: 'bg-blue-600 text-white' }
-      : null;
+  // Nắp nghiêng 3°–6° theo hướng kéo (mép phía tay kéo nhấc lên) và bóng nắp tách dần khỏi đĩa.
+  const lift = Math.min(1, dist / (boxW * 0.86));
+  const tiltDeg = dist > 4 ? 3 + lift * 3 : 0;
+  const axis = dist > 4 ? `${(-drag.y / dist).toFixed(3)} ${(drag.x / dist).toFixed(3)} 0` : '0 0 1';
 
   return (
-    <div className="relative flex flex-col items-center justify-center py-2">
-      {/* Đĩa nhung đựng 3 viên xúc xắc */}
-      <div className="relative grid h-48 w-48 place-items-center rounded-full border-4 border-amber-400/70 bg-[radial-gradient(circle,#14532d_0%,#052e16_75%,#021a0d_100%)] shadow-[0_12px_36px_rgba(0,0,0,0.75)] sm:h-56 sm:w-56">
-        {/* 3 viên xúc xắc chỉ hiển thị khi server đã công bố (phase !== 'betting') */}
-        {roll && phase !== 'betting' && (
-          <div className="relative flex flex-wrap items-center justify-center gap-2 px-4">
-            <Dice3D value={roll.dice[0]} size={52} tilt={-8} />
-            <Dice3D value={roll.dice[1]} size={52} tilt={7} />
-            <Dice3D value={roll.dice[2]} size={52} tilt={-4} />
-          </div>
-        )}
-
-        {/* Nắp bát úp (đóng khi betting/action, kéo mở được khi reveal, ẩn hẳn khi opened) */}
-        {!opened && (
-          <motion.div
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            animate={
-              phase === 'action' && !reduced
-                ? { x: [0, -14, 14, -12, 12, -8, 8, 0], y: [0, -8, 6, -6, 4, 0], rotate: [0, -9, 9, -7, 7, 0] }
-                : { x: drag.x, y: drag.y, rotate: drag.x * 0.06 }
-            }
-            transition={
-              phase === 'action' && !reduced
-                ? { duration: 0.55, repeat: Infinity }
-                : { type: 'spring', stiffness: 280, damping: 24 }
-            }
-            className={`absolute inset-2 flex flex-col items-center justify-center rounded-full border-4 border-amber-300/80 bg-[radial-gradient(circle_at_35%_30%,#1e6b4f_0%,#0b3b28_65%,#061d14_100%)] shadow-[inset_0_8px_18px_rgba(255,255,255,0.2),0_12px_28px_rgba(0,0,0,0.8)] ${
-              canPeel ? 'cursor-grab active:cursor-grabbing touch-none' : ''
-            }`}
-            aria-label={canPeel ? 'Kéo bát ra để mở xúc xắc' : 'Bát xúc xắc đang úp'}
-          >
-            <div className="h-7 w-7 rounded-full border-2 border-amber-300 bg-gradient-to-b from-amber-200 to-amber-600 shadow-lg" />
-            <div className="mt-2 text-center">
-              {phase === 'betting' && (
-                <>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-200">Đang nhận cược</div>
-                  <div className="text-3xl font-black text-amber-300">{secLeft}s</div>
-                </>
-              )}
-              {phase === 'action' && (
-                <>
-                  <div className="text-sm font-extrabold text-amber-300">Đang lắc bát…</div>
-                  <div className="text-xs text-emerald-100/80">{secLeft}s</div>
-                </>
-              )}
-              {phase === 'reveal' && (
-                <>
-                  <div className="text-xs font-extrabold text-amber-200">Kéo bát để nặn!</div>
-                  <div className="text-lg font-black text-white">Tự mở sau {secLeft}s</div>
-                </>
-              )}
+    <div ref={boxRef} className="relative mx-auto aspect-square w-[clamp(164px,48vw,236px)] select-none [perspective:760px] lg:w-[clamp(220px,20vw,268px)]">
+      {/* Đĩa */}
+      <div ref={plateRef} className="dia absolute inset-[4%] rounded-full">
+        {(faces ?? (canPeel && roll ? roll.dice : null))?.map((f, i) => (
+            <div
+              key={i}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 ${faces && !settled ? 'xx-tung' : ''}`}
+              style={{ left: `${pos[i].x}%`, top: `${pos[i].y}%`, animationDelay: `${i * 70}ms` }}
+            >
+              <Dice3D value={f} size={dieSize} tilt={pos[i].r} />
             </div>
-          </motion.div>
-        )}
+          ))}
       </div>
 
-      {/* Nút mở ngay hoặc kết quả sau khi mở */}
-      <div className="mt-2.5 flex min-h-[36px] items-center justify-center gap-2">
-        {canPeel && (
-          <button
-            type="button"
-            onClick={() => {
-              setOpened(true);
-              setDrag({ x: 0, y: 0 });
-            }}
-            className="btn-primary min-h-[38px] rounded-full px-4 text-xs font-extrabold"
-          >
-            Mở bát ngay ({secLeft}s)
-          </button>
+      {/* Bóng nắp bát trên đĩa: vẽ sẵn, khi nhấc nắp chỉ dịch + mờ dần (compositor). */}
+      {!open && (
+        <div
+          className="bat-bong pointer-events-none absolute inset-[3%] rounded-full"
+          aria-hidden="true"
+          style={{
+            translate: `${drag.x * 0.55}px ${drag.y * 0.55 + 6 + lift * 10}px`,
+            scale: `${1 + lift * 0.12}`,
+            opacity: 0.6 - lift * 0.3,
+            transition: drag.active ? 'none' : 'translate 360ms var(--ease-lo-xo), scale 360ms var(--ease-lo-xo), opacity 360ms ease',
+          }}
+        />
+      )}
+
+      {/* Nắp bát */}
+      <div
+        role={canPeel ? 'button' : undefined}
+        tabIndex={canPeel ? 0 : -1}
+        aria-label={canPeel ? 'Kéo nắp bát ra để mở, hoặc nhấn Enter' : undefined}
+        className={`bat absolute inset-[1%] rounded-full ${lidClass} ${canPeel ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}
+        style={
+          open
+            ? { ['--bx' as string]: `${drag.x * 3 || 140}px`, ['--by' as string]: `${drag.y * 3 || -220}px` }
+            : {
+                translate: `${drag.x}px ${drag.y}px`,
+                rotate: `${axis} ${tiltDeg}deg`,
+                transition: drag.active ? 'none' : 'translate 360ms var(--ease-lo-xo), rotate 360ms var(--ease-lo-xo)',
+              }
+        }
+        onKeyDown={(e) => {
+          if (canPeel && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        onPointerDown={(e) => {
+          if (!canPeel) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = { x: e.clientX - drag.x, y: e.clientY - drag.y, size: e.currentTarget.getBoundingClientRect().width };
+          setDrag((d) => ({ ...d, active: true }));
+        }}
+        onPointerMove={(e) => {
+          const s = start.current;
+          if (!canPeel || !s) return;
+          const x = e.clientX - s.x;
+          const y = e.clientY - s.y;
+          setDrag({ x, y, active: true });
+          // chỉ mở hẳn khi nắp đã kéo gần ra khỏi đĩa (thấy đủ 3 viên)
+          if (Math.hypot(x, y) >= s.size * 0.86) {
+            start.current = null;
+            setOpen(true);
+          }
+        }}
+        onPointerUp={() => {
+          start.current = null;
+          // thả tay giữa chừng: nắp nằm yên ở đó để kéo tiếp
+          if (!open) setDrag((d) => ({ ...d, active: false }));
+        }}
+      >
+        <div className="bat-num absolute left-1/2 top-1/2 h-[16%] w-[16%] -translate-x-1/2 -translate-y-1/2 rounded-full" />
+        {phase === 'betting' && (
+          <div className="absolute inset-x-0 top-[60%] text-center">
+            <div className={`font-display text-[clamp(34px,10vw,46px)] font-bold leading-none tabular ${trembling ? 'text-[#ffd9cf]' : 'text-[#f6f1e4]'}`}>{secLeft}</div>
+            <div className="mt-1 text-[12px] font-medium text-[#e8efe9]/85 sm:text-[13px]">giây đặt cửa</div>
+          </div>
         )}
-        {outcomeBadge && (
-          <motion.div
-            initial={{ scale: 0.7, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className={`rounded-full px-4 py-1 text-sm font-extrabold shadow-lg ${outcomeBadge.cls}`}
-          >
-            {outcomeBadge.text} · Ván tiếp theo sau {secLeft}s
-          </motion.div>
+        {phase === 'action' && <div className="absolute inset-x-0 top-[62%] text-center text-[15px] font-semibold text-[#f6f1e4]">Đang lắc…</div>}
+        {canPeel && dist < 4 && (
+          <div className="absolute inset-x-0 top-[60%] text-center text-[14px] font-semibold text-[#f6f1e4]">
+            Kéo nắp bát
+            <br />
+            để mở
+          </div>
         )}
       </div>
     </div>

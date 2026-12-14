@@ -3,7 +3,7 @@ import type { LedgerEntry } from '../../server/auth';
 import { apiGetLedger } from '../api/client';
 import { useAuth } from '../auth/authStore';
 import { useApp } from '../store/appStore';
-import { DISCLAIMER } from '../ui/components/Dialog';
+import { AppShell, PageTitle } from '../ui/kit/AppShell';
 import { formatDuration, formatGold, shortGold, signedGold } from '../ui/format';
 import { BalanceChart } from './BalanceChart';
 import { GAME_NAMES } from './wallet.config';
@@ -13,10 +13,10 @@ import { useWallet } from './walletStore';
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-2xl bg-black/30 p-3 ring-1 ring-white/10">
-      <div className="text-xs text-slate-300">{label}</div>
-      <div className="text-2xl font-semibold text-white">{value}</div>
-      {sub && <div className="text-xs text-slate-400">{sub}</div>}
+    <div className="surface px-4 py-3">
+      <div className="text-[13px] text-tro">{label}</div>
+      <div className="mt-1 font-display text-[24px] font-bold tabular text-trung">{value}</div>
+      {sub && <div className="text-[13px] text-tro">{sub}</div>}
     </div>
   );
 }
@@ -38,50 +38,53 @@ export function WalletHistory() {
     });
   }, [auth.user?.id, auth.user?.balance]);
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-amber-300/20 bg-black/40 px-3 py-2 backdrop-blur">
-        <button type="button" className="btn-secondary min-h-[44px] rounded-full px-4 font-bold" onClick={() => go('lobby')}>
-          ← Sảnh
-        </button>
-        <h1 className="text-xl font-extrabold text-amber-300">Lịch sử ví</h1>
-      </header>
-      <main className="mx-auto max-w-4xl space-y-4 px-3 py-4">
+    <AppShell active="me">
+      <PageTitle
+        title="Lịch sử đã chơi"
+        lead="Các phiên đã chơi, số dư theo thời gian và mọi giao dịch vàng của tài khoản."
+        actions={
+          <button type="button" onClick={() => go('stats')} className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold">
+            Thống kê lãi lỗ
+          </button>
+        }
+      />
+      <div className="space-y-8 pb-6">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Tile label="Số dư ví" value={shortGold(w.balance)} sub={`${formatGold(w.balance)} vàng`} />
           <Tile label="Ví + bàn" value={shortGold(totalGold(w))} />
-          <Tile label="Lãi/lỗ các phiên" value={`${all.profit >= 0 ? '+' : ''}${shortGold(all.profit)}`} sub={`${all.sessions} phiên · ${all.games} ván`} />
+          <Tile label="Lãi lỗ các phiên" value={`${all.profit >= 0 ? '+' : ''}${shortGold(all.profit)}`} sub={`${all.sessions} phiên, ${all.games} ván`} />
           <Tile label="Lần nhận vàng miễn phí" value={String(w.freeClaims)} />
         </div>
         <section>
-          <h2 className="mb-2 font-bold text-amber-100">Số dư theo thời gian (ví + bàn)</h2>
+          <h2 className="mb-3 font-display text-[22px] font-bold text-trung">Số dư theo thời gian (ví + bàn)</h2>
           <BalanceChart series={w.series} />
         </section>
         <section>
-          <h2 className="mb-2 font-bold text-amber-100">Các phiên chơi</h2>
+          <h2 className="mb-3 font-display text-[22px] font-bold text-trung">Các phiên chơi</h2>
           {w.history.length === 0 ? (
-            <p className="text-slate-300">Chưa có phiên nào.</p>
+            <p className="surface p-5 text-tro">Chưa có phiên nào. Vào bàn riêng chơi vài ván, phiên đó sẽ hiện ở đây.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl ring-1 ring-white/10">
+            <div className="surface overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
-                <thead className="bg-black/40 text-left text-slate-300">
+                <thead className="bg-then-3 text-left text-tro">
                   <tr>
                     <th className="px-3 py-2">Thời điểm</th>
                     <th className="px-3 py-2">Game</th>
                     <th className="px-3 py-2 text-right">Mang vào</th>
                     <th className="px-3 py-2 text-right">Mang ra</th>
-                    <th className="px-3 py-2 text-right">Lãi/lỗ</th>
+                    <th className="px-3 py-2 text-right">Lãi lỗ</th>
                     <th className="px-3 py-2 text-right">Ván</th>
                     <th className="px-3 py-2 text-right">Thời gian</th>
                   </tr>
                 </thead>
                 <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
                   {w.history.map((h) => (
-                    <tr key={h.id} className="border-t border-white/5">
+                    <tr key={h.id} className="border-t border-line/[0.06]">
                       <td className="px-3 py-2">{formatDateTime(h.endedAt)}</td>
                       <td className="px-3 py-2">{GAME_NAMES[h.game]}</td>
                       <td className="px-3 py-2 text-right">{formatGold(h.broughtIn)}</td>
                       <td className="px-3 py-2 text-right">{formatGold(h.broughtOut)}</td>
-                      <td className={`px-3 py-2 text-right font-bold ${h.profit >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{signedGold(h.profit)}</td>
+                      <td className={`px-3 py-2 text-right font-bold ${h.profit >= 0 ? 'text-ngoc-sang' : 'text-son-sang'}`}>{signedGold(h.profit)}</td>
                       <td className="px-3 py-2 text-right">{h.games}</td>
                       <td className="px-3 py-2 text-right">{formatDuration(h.endedAt - h.startedAt)}</td>
                     </tr>
@@ -93,13 +96,13 @@ export function WalletHistory() {
         </section>
         {auth.user && (
           <section>
-            <h2 className="mb-2 font-bold text-amber-100">Sổ giao dịch tài khoản (Xác thực Server)</h2>
+            <h2 className="mb-3 font-display text-[22px] font-bold text-trung">Sổ giao dịch tài khoản</h2>
             {ledger.length === 0 ? (
-              <p className="text-sm text-slate-300">Chưa có giao dịch trên server.</p>
+              <p className="text-sm text-tro">Chưa có giao dịch trên server.</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl ring-1 ring-white/10">
-                <table className="w-full min-w-[540px] text-xs">
-                  <thead className="bg-black/40 text-left text-slate-300">
+              <div className="surface overflow-x-auto">
+                <table className="w-full min-w-[540px] text-[14px]">
+                  <thead className="bg-then-3 text-left text-tro">
                     <tr>
                       <th className="px-3 py-2">Thời gian</th>
                       <th className="px-3 py-2">Loại / Mô tả</th>
@@ -109,11 +112,11 @@ export function WalletHistory() {
                   </thead>
                   <tbody style={{ fontVariantNumeric: 'tabular-nums' }}>
                     {ledger.slice(0, 40).map((tx) => (
-                      <tr key={tx.id} className="border-t border-white/5">
-                        <td className="px-3 py-2 text-slate-300">{formatDateTime(tx.createdAt)}</td>
-                        <td className="px-3 py-2 text-white">{tx.note}</td>
-                        <td className={`px-3 py-2 text-right font-bold ${tx.amount >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{signedGold(tx.amount)}</td>
-                        <td className="px-3 py-2 text-right text-amber-200">{formatGold(tx.balanceAfter)}</td>
+                      <tr key={tx.id} className="border-t border-line/[0.06]">
+                        <td className="px-3 py-2 text-tro">{formatDateTime(tx.createdAt)}</td>
+                        <td className="px-3 py-2 text-trung">{tx.note}</td>
+                        <td className={`px-3 py-2 text-right font-bold ${tx.amount >= 0 ? 'text-ngoc-sang' : 'text-son-sang'}`}>{signedGold(tx.amount)}</td>
+                        <td className="px-3 py-2 text-right text-vang">{formatGold(tx.balanceAfter)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -122,8 +125,7 @@ export function WalletHistory() {
             )}
           </section>
         )}
-        <footer className="pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

@@ -8,7 +8,7 @@ export function TienLenSettingsControls({ compact = false }: { compact?: boolean
   const iw = s.rules.instantWin;
   return (
     <div className="space-y-2">
-      <div className="rounded-xl bg-white/5 p-3">
+      <div className="rounded-xl bg-then p-4">
         <div className="mb-2 font-semibold">Tốc độ máy</div>
         <Segmented
           value={s.botSpeed}
@@ -20,12 +20,13 @@ export function TienLenSettingsControls({ compact = false }: { compact?: boolean
           ]}
         />
       </div>
-      <div className="rounded-xl bg-white/5 p-3">
-        <div className="mb-2 font-semibold">Thời gian mỗi lượt</div>
+      <div className="rounded-xl bg-then p-4">
+        <div className="mb-1 font-semibold">Thời gian mỗi lượt</div>
+        <p className="mb-2 text-[13px] text-tro">Hết giờ thì tự bỏ lượt. Nếu đang đi đầu vòng (không được bỏ), tự đánh lá nhỏ nhất.</p>
         <Segmented
           value={s.turnSeconds}
           onChange={(v) => s.set({ turnSeconds: v })}
-          options={[10, 15, 20, 30, 0].map((x) => ({ value: x, label: x ? `${x} giây` : 'Không giới hạn' }))}
+          options={[10, 15, 20, 30, 45].map((x) => ({ value: x, label: `${x} giây` }))}
           cols={5}
         />
       </div>
@@ -44,7 +45,7 @@ export function TienLenSettingsControls({ compact = false }: { compact?: boolean
             onChange={(v) => s.setRules({ pairSeqInterrupt: v })}
             hint="Có cửa sổ 3 giây để chen ngang khi heo/hàng được đánh"
           />
-          <div className="rounded-xl bg-white/5 p-3">
+          <div className="rounded-xl bg-then p-4">
             <div className="mb-2 font-semibold">Tới trắng</div>
             <div className="grid gap-2 sm:grid-cols-2">
               {(Object.keys(INSTANT_WIN_LABELS) as InstantWinKind[]).map((k) => (

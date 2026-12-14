@@ -5,16 +5,35 @@
     "theme": "tinh-duong-ve",
     "difficulty": 1,
     "hands": {
-      "me": ["8S", "8C", "2H"],
-      "left": ["AC"],
-      "top": ["3C", "4D"],
-      "right": ["3S", "9H"]
+      "me": [
+        "8S",
+        "8C",
+        "2H"
+      ],
+      "left": [
+        "3S",
+        "9H"
+      ],
+      "top": [
+        "3C",
+        "4D"
+      ],
+      "right": [
+        "AC"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["KS"] },
-    "passed": ["top"],
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "KS"
+      ]
+    },
+    "passed": [
+      "top"
+    ],
     "goal": "Về Nhất",
-    "explanation": "Nếu bỏ lượt, người bên trái đánh A♣ là về ngay. Hãy dùng 2♥ đè K♠ để giành vòng, rồi đánh đôi 8 về Nhất."
+    "explanation": "Nếu bỏ lượt, người bên phải đánh A♣ là về ngay. Hãy dùng 2♥ đè K♠ để giành vòng, rồi đánh đôi 8 về Nhất."
   },
   {
     "id": "P02",
@@ -22,16 +41,28 @@
     "theme": "giu-heo-chan-bao",
     "difficulty": 1,
     "hands": {
-      "me": ["4S", "7D", "7H"],
-      "left": ["KS"],
-      "top": ["3C", "5D"],
-      "right": ["6H", "9C"]
+      "me": [
+        "4S",
+        "7D",
+        "7H"
+      ],
+      "left": [
+        "6H",
+        "9C"
+      ],
+      "top": [
+        "3C",
+        "5D"
+      ],
+      "right": [
+        "KS"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Người bên trái đang báo 1 lá (K♠). Đánh 4♠ sẽ bị K♠ đè và về ngay; hãy đánh đôi 7♦7♥ trước để không ai đè được rồi về bằng 4♠."
+    "explanation": "Người bên phải đang báo 1 lá (K♠). Đánh 4♠ sẽ bị K♠ đè và về ngay; hãy đánh đôi 7♦7♥ trước để không ai đè được rồi về bằng 4♠."
   },
   {
     "id": "P03",
@@ -39,16 +70,38 @@
     "theme": "chat-dung-luc",
     "difficulty": 1,
     "hands": {
-      "me": ["5S", "5C", "6D", "6H", "7S", "7C"],
-      "left": ["3D"],
-      "top": ["8H", "9H"],
-      "right": ["4S", "QD"]
+      "me": [
+        "5S",
+        "5C",
+        "6D",
+        "6H",
+        "7S",
+        "7C"
+      ],
+      "left": [
+        "4S",
+        "QD"
+      ],
+      "top": [
+        "8H",
+        "9H"
+      ],
+      "right": [
+        "3D"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["2S"] },
-    "passed": ["top"],
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "2S"
+      ]
+    },
+    "passed": [
+      "top"
+    ],
     "goal": "Về Nhất",
-    "explanation": "Người bên trái chỉ còn 3♦; nếu bạn bỏ lượt, đối thủ thắng vòng và người bên trái có thể thoát. Hãy dùng 3 đôi thông 5-6-7 chặt 2♠ để về ngay trong một nước!"
+    "explanation": "Người bên phải chỉ còn 3♦; nếu bạn bỏ lượt, đối thủ thắng vòng và người bên phải có thể thoát. Hãy dùng 3 đôi thông 5-6-7 chặt 2♠ để về ngay trong một nước!"
   },
   {
     "id": "P04",
@@ -56,16 +109,27 @@
     "theme": "giu-heo-chan-bao",
     "difficulty": 1,
     "hands": {
-      "me": ["4D", "AD"],
-      "left": ["QH"],
-      "top": ["3S", "5C"],
-      "right": ["6S", "8D"]
+      "me": [
+        "4D",
+        "AD"
+      ],
+      "left": [
+        "6S",
+        "8D"
+      ],
+      "top": [
+        "3S",
+        "5C"
+      ],
+      "right": [
+        "QH"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Bên trái báo Q♥. Đánh 4♦ trước là thua ngay; phải đánh lá lớn A♦ để chặn đường về của bên trái, rồi về bằng 4♦."
+    "explanation": "Bên phải báo Q♥. Đánh 4♦ trước là thua ngay; phải đánh lá lớn A♦ để chặn đường về của bên phải, rồi về bằng 4♦."
   },
   {
     "id": "P05",
@@ -73,10 +137,25 @@
     "theme": "tinh-duong-ve",
     "difficulty": 1,
     "hands": {
-      "me": ["3D", "4H", "5S", "AC", "2D"],
-      "left": ["6C", "8D"],
-      "top": ["9S", "10C"],
-      "right": ["JS", "KH"]
+      "me": [
+        "3D",
+        "4H",
+        "5S",
+        "AC",
+        "2D"
+      ],
+      "left": [
+        "JS",
+        "KH"
+      ],
+      "top": [
+        "9S",
+        "10C"
+      ],
+      "right": [
+        "6C",
+        "8D"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
@@ -90,10 +169,25 @@
     "theme": "pha-sanh-hay-giu",
     "difficulty": 2,
     "hands": {
-      "me": ["6S", "7C", "8D", "KD", "KH"],
-      "left": ["9H", "10S"],
-      "top": ["JC", "QC"],
-      "right": ["4D", "AS"]
+      "me": [
+        "6S",
+        "7C",
+        "8D",
+        "KD",
+        "KH"
+      ],
+      "left": [
+        "4D",
+        "AS"
+      ],
+      "top": [
+        "JC",
+        "QC"
+      ],
+      "right": [
+        "9H",
+        "10S"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
@@ -107,16 +201,41 @@
     "theme": "nhuong-vong",
     "difficulty": 2,
     "hands": {
-      "me": ["5S", "5C", "5D", "5H", "2H"],
-      "left": ["8D", "8H"],
-      "top": ["KS", "AC"],
-      "right": ["3C", "2C", "2D"]
+      "me": [
+        "5S",
+        "5C",
+        "5D",
+        "5H",
+        "2H"
+      ],
+      "left": [
+        "3C",
+        "2C",
+        "2D"
+      ],
+      "top": [
+        "KS",
+        "AC"
+      ],
+      "right": [
+        "8D",
+        "8H"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["4D", "4H"] },
-    "passed": ["left", "top"],
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "4D",
+        "4H"
+      ]
+    },
+    "passed": [
+      "right",
+      "top"
+    ],
     "goal": "Về Nhất",
-    "explanation": "Tứ quý 5 không chặt được đôi 4; nếu bạn xé đôi 5 ra đè, bên phải sẽ đè đôi 2 và bạn kẹt đôi 5 còn lại trước đôi 8 bên trái. Hãy bỏ lượt để giữ nguyên tứ quý 5: khi bên phải xuống 2 (lẻ hoặc đôi) bạn chặt ngay rồi về bằng 2♥, còn nếu bên phải đánh 3♣ bạn đè 2♥ rồi về bằng tứ quý 5!"
+    "explanation": "Tứ quý 5 không chặt được đôi 4; nếu bạn xé đôi 5 ra đè, bên trái sẽ đè đôi 2 và bạn kẹt đôi 5 còn lại trước đôi 8 bên phải. Hãy bỏ lượt để giữ nguyên tứ quý 5: khi bên trái xuống 2 (lẻ hoặc đôi) bạn chặt ngay rồi về bằng 2♥, còn nếu bên trái đánh 3♣ bạn đè 2♥ rồi về bằng tứ quý 5!"
   },
   {
     "id": "P08",
@@ -124,14 +243,39 @@
     "theme": "tinh-duong-ve",
     "difficulty": 2,
     "hands": {
-      "me": ["5S", "6D", "7C", "QD", "QH"],
-      "left": ["3H", "4C", "5D"],
-      "top": ["9S", "10H"],
-      "right": ["KC", "AD"]
+      "me": [
+        "5S",
+        "6D",
+        "7C",
+        "QD",
+        "QH"
+      ],
+      "left": [
+        "KC",
+        "AD"
+      ],
+      "top": [
+        "9S",
+        "10H"
+      ],
+      "right": [
+        "3H",
+        "4C",
+        "5D"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "left", "cards": ["3S", "4D", "5H"] },
-    "passed": ["top"],
+    "currentTrick": {
+      "by": "right",
+      "cards": [
+        "3S",
+        "4D",
+        "5H"
+      ]
+    },
+    "passed": [
+      "top"
+    ],
     "goal": "Về Nhất",
     "explanation": "Đừng bỏ lượt trước sảnh 3-4-5! Đè bằng sảnh 5-6-7 rồi về luôn bằng đôi Q (không ai còn đôi lớn hơn)."
   },
@@ -141,10 +285,24 @@
     "theme": "quan-cai",
     "difficulty": 2,
     "hands": {
-      "me": ["3C", "7S", "AC", "AH"],
-      "left": ["8D", "KD"],
-      "top": ["9C", "QC"],
-      "right": ["4H", "JS"]
+      "me": [
+        "3C",
+        "7S",
+        "AC",
+        "AH"
+      ],
+      "left": [
+        "4H",
+        "JS"
+      ],
+      "top": [
+        "9C",
+        "QC"
+      ],
+      "right": [
+        "8D",
+        "KD"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
@@ -158,14 +316,37 @@
     "theme": "nhuong-vong",
     "difficulty": 2,
     "hands": {
-      "me": ["6S", "6C", "JD", "JH", "2S"],
-      "left": ["8S", "9D"],
-      "top": ["10C", "10S"],
-      "right": ["4D", "QC"]
+      "me": [
+        "6S",
+        "6C",
+        "JD",
+        "JH",
+        "2S"
+      ],
+      "left": [
+        "4D",
+        "QC"
+      ],
+      "top": [
+        "10C",
+        "10S"
+      ],
+      "right": [
+        "8S",
+        "9D"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["7D", "7H"] },
-    "passed": ["left"],
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "7D",
+        "7H"
+      ]
+    },
+    "passed": [
+      "right"
+    ],
     "goal": "Về Nhất",
     "explanation": "Người ngồi trên cầm đôi 10. Nếu bạn bỏ lượt, người ngồi trên sẽ đè đôi 7 bằng đôi 10 rồi thắng luôn bằng bài lẻ. Hãy đè đôi J ngay để kiểm soát bàn rồi dùng 2♠ và đôi 6 về Nhất."
   },
@@ -175,16 +356,37 @@
     "theme": "chat-dung-luc",
     "difficulty": 2,
     "hands": {
-      "me": ["4S", "9S", "9C", "9D", "9H"],
-      "left": ["6H", "8C"],
-      "top": ["KD", "AD"],
-      "right": ["2D", "2H"]
+      "me": [
+        "4S",
+        "9S",
+        "9C",
+        "9D",
+        "9H"
+      ],
+      "left": [
+        "2D",
+        "2H"
+      ],
+      "top": [
+        "KD",
+        "AD"
+      ],
+      "right": [
+        "6H",
+        "8C"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["2C", "2S"] },
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "2C",
+        "2S"
+      ]
+    },
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Nếu bỏ lượt, bên phải đi nốt đôi 2 còn lại là về. Hãy chặt đôi heo bằng tứ quý 9 để giành quyền dẫn vòng, rồi đánh lá cuối 4♠ về Nhất!"
+    "explanation": "Nếu bỏ lượt, bên trái đi nốt đôi 2 còn lại là về. Hãy chặt đôi heo bằng tứ quý 9 để giành quyền dẫn vòng, rồi đánh lá cuối 4♠ về Nhất!"
   },
   {
     "id": "P12",
@@ -192,10 +394,25 @@
     "theme": "pha-sanh-hay-giu",
     "difficulty": 2,
     "hands": {
-      "me": ["3D", "4S", "5C", "5D", "5H"],
-      "left": ["6H", "9D"],
-      "top": ["8S", "10C"],
-      "right": ["7C", "JC"]
+      "me": [
+        "3D",
+        "4S",
+        "5C",
+        "5D",
+        "5H"
+      ],
+      "left": [
+        "7C",
+        "JC"
+      ],
+      "top": [
+        "8S",
+        "10C"
+      ],
+      "right": [
+        "6H",
+        "9D"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
@@ -209,16 +426,29 @@
     "theme": "giu-heo-chan-bao",
     "difficulty": 3,
     "hands": {
-      "me": ["3S", "10D", "10H", "2D"],
-      "left": ["KS"],
-      "top": ["5S", "7H"],
-      "right": ["8C", "QC"]
+      "me": [
+        "3S",
+        "10D",
+        "10H",
+        "2D"
+      ],
+      "left": [
+        "8C",
+        "QC"
+      ],
+      "top": [
+        "5S",
+        "7H"
+      ],
+      "right": [
+        "KS"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Bên trái đang báo K♠. Đánh 3♠ trước là thua ngay; hãy đánh đôi 10 (không ai có đôi) hoặc 2♦ để khóa bài rồi dứt điểm."
+    "explanation": "Bên phải đang báo K♠. Đánh 3♠ trước là thua ngay; hãy đánh đôi 10 (không ai có đôi) hoặc 2♦ để khóa bài rồi dứt điểm."
   },
   {
     "id": "P14",
@@ -226,14 +456,36 @@
     "theme": "nhuong-vong",
     "difficulty": 3,
     "hands": {
-      "me": ["7S", "8D", "9C", "10S", "2H"],
-      "left": ["3D", "JD"],
-      "top": ["4H", "QC"],
-      "right": ["6C", "KC"]
+      "me": [
+        "7S",
+        "8D",
+        "9C",
+        "10S",
+        "2H"
+      ],
+      "left": [
+        "6C",
+        "KC"
+      ],
+      "top": [
+        "4H",
+        "QC"
+      ],
+      "right": [
+        "3D",
+        "JD"
+      ]
     },
     "turn": "me",
-    "currentTrick": { "by": "right", "cards": ["JS"] },
-    "passed": ["top"],
+    "currentTrick": {
+      "by": "left",
+      "cards": [
+        "JS"
+      ]
+    },
+    "passed": [
+      "top"
+    ],
     "goal": "Về Nhất",
     "explanation": "Đừng bỏ lượt để người khác dẫn tiếp. Hãy dùng 2♥ đè J♠ để lấy vòng, sau đó xả sảnh 7-8-9-10 không ai đỡ nổi."
   },
@@ -243,16 +495,32 @@
     "theme": "pha-sanh-hay-giu",
     "difficulty": 3,
     "hands": {
-      "me": ["4S", "4C", "5D", "5H", "6S", "6C"],
-      "left": ["7D", "7H"],
-      "top": ["9S", "10C", "JD"],
-      "right": ["2C"]
+      "me": [
+        "4S",
+        "4C",
+        "5D",
+        "5H",
+        "6S",
+        "6C"
+      ],
+      "left": [
+        "2C"
+      ],
+      "top": [
+        "9S",
+        "10C",
+        "JD"
+      ],
+      "right": [
+        "7D",
+        "7H"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Bên phải báo 2♣, bên trái có đôi 7, người trên có sảnh 9-10-J — đánh lẻ, đôi hay sảnh đều thua! Đừng quên 3 đôi thông có thể đánh dẫn vòng một mạch cả 6 lá để về Nhất ngay."
+    "explanation": "Bên trái báo 2♣, bên phải có đôi 7, người trên có sảnh 9-10-J — đánh lẻ, đôi hay sảnh đều thua! Đừng quên 3 đôi thông có thể đánh dẫn vòng một mạch cả 6 lá để về Nhất ngay."
   },
   {
     "id": "P16",
@@ -260,15 +528,29 @@
     "theme": "tinh-duong-ve",
     "difficulty": 3,
     "hands": {
-      "me": ["4C", "QD", "KC", "KH", "2S"],
-      "left": ["10S"],
-      "top": ["9H", "9D"],
-      "right": ["8C", "AS"]
+      "me": [
+        "4C",
+        "QD",
+        "KC",
+        "KH",
+        "2S"
+      ],
+      "left": [
+        "8C",
+        "AS"
+      ],
+      "top": [
+        "9H",
+        "9D"
+      ],
+      "right": [
+        "10S"
+      ]
     },
     "turn": "me",
     "currentTrick": null,
     "passed": [],
     "goal": "Về Nhất",
-    "explanation": "Bên trái báo 10♠, bên phải có A♠ và 8♣. Tuyệt đối không đánh 4♣ hay 2♠ trước (sẽ kẹt lại lá nhỏ trước A♠ và 10♠). Hãy đánh đôi K hoặc Q♦ để dụ A♠ ra trước rồi dùng 2♠ giành vòng về Nhất!"
+    "explanation": "Bên phải báo 10♠, bên trái có A♠ và 8♣. Tuyệt đối không đánh 4♣ hay 2♠ trước (sẽ kẹt lại lá nhỏ trước A♠ và 10♠). Hãy đánh đôi K hoặc Q♦ để dụ A♠ ra trước rồi dùng 2♠ giành vòng về Nhất!"
   }
 ]

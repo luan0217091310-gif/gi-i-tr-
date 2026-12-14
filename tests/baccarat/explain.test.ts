@@ -8,7 +8,7 @@ describe('Giải thích ván & Lợi thế nhà cái (B5)', () => {
     const c = coupFromSequence(parseBCards('4S 3D 5H 4C'));
     const s = settleBets({ player: 10_000 }, c, 'commission');
     const exp = explainCoup(c, 'commission', s);
-    expect(exp.headline).toContain('Natural');
+    expect(exp.headline).toContain('bài tự nhiên');
     expect(exp.highlightCell).toBeNull();
     expect(exp.steps.some((l) => l.includes('Natural'))).toBe(true);
     expect(exp.betNotes[0]).toContain('thắng');

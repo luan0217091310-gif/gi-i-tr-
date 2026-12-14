@@ -63,6 +63,7 @@ import { type BaccaratCoupSummary, JsonStore, type LiveBetTicket, type ServerDB,
 import {
   LIVE_TABLES,
   LIVE_TIMING,
+  LivePresence,
   getLiveBaccaratState,
   getLiveRoundResult,
   getLiveTaiXiuState,
@@ -180,6 +181,7 @@ export function createApiHandler(dbPath: string) {
   const store = new JsonStore(dbPath);
   const startedAt = Date.now();
   const rateLimiter = new RateLimiter();
+  const presence = new LivePresence();
   let shoeNum = 1;
   let serverShoe = newShoe(shoeNum, cryptoRandom());
 
@@ -1000,7 +1002,9 @@ export function createApiHandler(dbPath: string) {
 
       // 7. Bàn Live Đồng bộ (Baccarat Live & Tài Xỉu Live — Server khóa cược & thanh toán 1 lần)
       if (method === 'GET' && path === '/api/live/tables') {
-        sendJson(res, 200, { ok: true, data: listLiveTablesSummary() });
+        const now = Date.now();
+        const data = listLiveTablesSummary(now).map((t) => ({ ...t, playersOnline: presence.count(t.def.id, now) }));
+        sendJson(res, 200, { ok: true, data });
         return;
       }
 
@@ -1020,14 +1024,16 @@ export function createApiHandler(dbPath: string) {
             .slice(0, 10);
           userProfile = toPublicProfile(db.users[auth.user.id]);
         }
-        const bac = getLiveBaccaratState(id);
+        const now = Date.now();
+        if (LIVE_TABLES.some((t) => t.id === id)) presence.touch(id, auth ? `u:${auth.user.id}` : `ip:${clientIp(req)}|${req.headers['user-agent'] ?? ''}`, now);
+        const bac = getLiveBaccaratState(id, now);
         if (bac) {
-          sendJson(res, 200, { ok: true, data: { ...bac, myTickets, user: userProfile } });
+          sendJson(res, 200, { ok: true, data: { ...bac, playersOnline: presence.count(id, now), myTickets, user: userProfile } });
           return;
         }
-        const tx = getLiveTaiXiuState(id);
+        const tx = getLiveTaiXiuState(id, now);
         if (tx) {
-          sendJson(res, 200, { ok: true, data: { ...tx, myTickets, user: userProfile } });
+          sendJson(res, 200, { ok: true, data: { ...tx, playersOnline: presence.count(id, now), myTickets, user: userProfile } });
           return;
         }
         sendJson(res, 404, { ok: false, error: 'Không tìm thấy bàn Live.' });

@@ -227,6 +227,8 @@ interface TLStore {
 let timer: ReturnType<typeof setTimeout> | null = null;
 let dealTimer: ReturnType<typeof setTimeout> | null = null;
 let interruptTimer: ReturnType<typeof setTimeout> | null = null;
+/** Lưới an toàn: máy nghĩ quá giờ của lượt thì tự đánh/bỏ như người chơi hết giờ. */
+let botFallback: ReturnType<typeof setTimeout> | null = null;
 const bubbleTimers: Record<number, ReturnType<typeof setTimeout>> = {};
 let logId = 1;
 let flightId = 1;
@@ -246,6 +248,8 @@ function clearTimer() {
   dealTimer = null;
   if (interruptTimer) clearTimeout(interruptTimer);
   interruptTimer = null;
+  if (botFallback) clearTimeout(botFallback);
+  botFallback = null;
 }
 
 function findInterceptCards(g: GameState, player: PlayerId): Card[] | null {
@@ -537,21 +541,21 @@ export const useTienLen = create<TLStore>((set, get) => {
     if (!game || game.phase !== 'playing' || !config) return;
     const p = game.turn;
     const settings = useSettings.getState();
+    // Lượt nào cũng có đồng hồ (cả máy), để bàn luôn cho thấy đang tới ai và còn bao nhiêu giây.
+    const secs = settings.turnSeconds > 0 ? settings.turnSeconds : TIMING.defaultTurnSeconds;
+    set({ deadline: Date.now() + secs * 1000 });
     if (seats[p].isHuman) {
-      const secs = settings.turnSeconds;
       const top = currentTop(game);
       if (settings.autoPass && top && legalPlays(game.hands[p], top.combo, null).length === 0) {
         timer = setTimeout(() => apply(p, { type: 'pass' }, { auto: false }), 700);
         return;
       }
-      if (secs > 0) {
-        set({ deadline: Date.now() + secs * 1000 });
-        timer = setTimeout(() => {
-          const g = get().game;
-          if (!g || g.turn !== p || g.phase !== 'playing') return;
-          apply(p, timeoutMove(g), { auto: true });
-        }, secs * 1000);
-      }
+      // Hết giờ: đang có bài trên bàn thì bỏ lượt; đi đầu vòng (không được bỏ) thì đánh lá nhỏ nhất.
+      timer = setTimeout(() => {
+        const g = get().game;
+        if (!g || g.turn !== p || g.phase !== 'playing') return;
+        apply(p, timeoutMove(g), { auto: true });
+      }, secs * 1000);
       return;
     }
     const profile = seats[p].profile;
@@ -562,6 +566,11 @@ export const useTienLen = create<TLStore>((set, get) => {
     const started = Date.now();
     const view = toPlayerView(game, p);
     const moveCount = game.moveCount;
+    botFallback = setTimeout(() => {
+      const g = get().game;
+      if (get().epoch !== epoch || !g || g.moveCount !== moveCount || g.turn !== p || g.phase !== 'playing') return;
+      apply(p, timeoutMove(g), { auto: true });
+    }, secs * 1000);
     aiDecide(view, profile, { names: names(), budgetMs: Math.min(800, Math.max(400, delay - 150)) })
       .then((d) => {
         const wait = Math.max(0, delay - (Date.now() - started));

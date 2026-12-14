@@ -1,59 +1,88 @@
-import { useState } from 'react';
 import { BaccaratSettingsControls } from '../../baccarat/ui/BaccaratSettingsControls';
 import { useApp } from '../../store/appStore';
 import { useSettings } from '../../store/settingsStore';
-import { DISCLAIMER, Segmented, Toggle } from '../components/Dialog';
+import { Segmented, Toggle } from '../components/Dialog';
 import { TienLenSettingsControls } from '../components/TienLenSettingsControls';
+import { AppShell, PageTitle } from '../kit/AppShell';
+import { Icon, type IconName } from '../kit/Icon';
+import { TableSettingsBody } from '../kit/TableChrome';
 
-type Tab = 'general' | 'tienlen' | 'baccarat';
+function LinkRow({ icon, title, desc, onClick }: { icon: IconName; title: string; desc: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="surface flex w-full items-center gap-4 p-5 text-left transition hover:bg-then-3">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-then text-vang">
+        <Icon name={icon} size={22} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[20px] font-bold text-trung">{title}</span>
+        <span className="mt-0.5 block text-[14px] text-tro">{desc}</span>
+      </span>
+      <Icon name="chevronRight" size={20} />
+    </button>
+  );
+}
 
-/** Cài đặt chung (âm thanh, hiệu ứng, rung, tốc độ) + luật riêng từng game. */
+function Block({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="surface p-5 sm:p-6">
+      <h2 id={id} className="mb-3 font-display text-[22px] font-bold text-trung">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Cài đặt: lịch sử và thống kê ở đầu; âm thanh, hiển thị; rồi tuỳ chọn riêng từng trò. */
 export function SettingsScreen() {
   const go = useApp((s) => s.go);
   const s = useSettings();
-  const [tab, setTab] = useState<Tab>('general');
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-amber-300/20 bg-black/40 px-3 py-2 backdrop-blur">
-        <button type="button" className="btn-secondary min-h-[44px] rounded-full px-4 font-bold" onClick={() => go('lobby')}>
-          ← Sảnh
-        </button>
-        <h1 className="text-xl font-extrabold text-amber-300">Cài đặt</h1>
-      </header>
-      <main className="mx-auto max-w-2xl space-y-4 px-3 py-4">
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'general', label: 'Chung' },
-            { value: 'tienlen', label: 'Tiến Lên' },
-            { value: 'baccarat', label: 'Baccarat' },
-          ]}
-        />
-        {tab === 'general' && (
-          <div className="space-y-2">
-            <Toggle label="Âm thanh hiệu ứng" checked={s.sound} onChange={(v) => s.set({ sound: v })} />
-            <Toggle label="Nhạc nền" checked={s.music} onChange={(v) => s.set({ music: v })} />
-            <Toggle label="Rung" checked={s.vibrate} onChange={(v) => s.set({ vibrate: v })} hint="Khi chặt, đến lượt, thắng lớn (nếu máy hỗ trợ)" />
-            <Toggle label="Giảm hiệu ứng" checked={s.reducedMotion} onChange={(v) => s.set({ reducedMotion: v })} hint="Tắt rung màn hình, pháo giấy; animation ngắn gọn" />
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="mb-2 font-semibold">Tốc độ máy (Tiến Lên)</div>
-              <Segmented
-                value={s.botSpeed}
-                onChange={(v) => s.set({ botSpeed: v })}
-                options={[
-                  { value: 'slow', label: 'Chậm' },
-                  { value: 'normal', label: 'Vừa' },
-                  { value: 'fast', label: 'Nhanh' },
-                ]}
-              />
-            </div>
+    <AppShell active="me">
+      <PageTitle title="Cài đặt" />
+      <div className="grid gap-4 pb-6 lg:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 lg:col-span-2">
+          <LinkRow icon="history" title="Lịch sử đã chơi" desc="Các phiên, số dư theo thời gian, sổ giao dịch vàng." onClick={() => go('wallet')} />
+          <LinkRow icon="chart" title="Thống kê lãi lỗ" desc="Lãi lỗ từng trò, kỹ năng Tiến Lên, xem lại ván." onClick={() => go('stats')} />
+        </div>
+
+        <Block id="cd-chung" title="Âm thanh và hiển thị">
+          <TableSettingsBody />
+          <Toggle label="Rung" hint="Khi chặt, tới lượt, thắng lớn (nếu máy hỗ trợ)." checked={s.vibrate} onChange={(v) => s.set({ vibrate: v })} />
+        </Block>
+
+        <Block id="cd-tl" title="Tiến Lên">
+          <TienLenSettingsControls />
+        </Block>
+
+        <Block id="cd-bac" title="Baccarat">
+          <div className="mb-3">
+            <Segmented
+              label="Cách mở bài ở bàn chung"
+              value={s.bacSqueeze ? 'nan' : 'auto'}
+              onChange={(v) => s.set({ bacSqueeze: v === 'nan' })}
+              options={[
+                { value: 'auto', label: 'Tự động mở' },
+                { value: 'nan', label: 'Tự nặn' },
+              ]}
+            />
           </div>
-        )}
-        {tab === 'tienlen' && <TienLenSettingsControls />}
-        {tab === 'baccarat' && <BaccaratSettingsControls />}
-        <footer className="pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
-    </div>
+          <BaccaratSettingsControls />
+        </Block>
+
+        <Block id="cd-tx" title="Tài Xỉu">
+          <Segmented
+            label="Cách mở bát"
+            value={s.txManual ? 'tay' : 'auto'}
+            onChange={(v) => s.set({ txManual: v === 'tay' })}
+            options={[
+              { value: 'auto', label: 'Bát tự mở' },
+              { value: 'tay', label: 'Tự nặn bát' },
+            ]}
+          />
+        </Block>
+
+      </div>
+    </AppShell>
   );
 }

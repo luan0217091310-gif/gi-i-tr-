@@ -18,8 +18,11 @@ import { C } from '../helpers';
 
 const P = (s: string): Move => ({ type: 'play', cards: C(s) });
 
+const CW_RULES = { ...DEFAULT_RULES, direction: 'cw' as const };
+
 function custom(hands: string[], turn = 0, extra: Partial<Parameters<typeof createCustomState>[0]> = {}): GameState {
-  return createCustomState({ rules: DEFAULT_RULES, hands: hands.map(C), turn, ...extra });
+  // Kịch bản viết theo thứ tự 0→1→2→3 nên ghim chiều kim đồng hồ; mặc định của trò chơi là ngược chiều.
+  return createCustomState({ rules: CW_RULES, hands: hands.map(C), turn, ...extra });
 }
 
 describe('Vòng đánh và bỏ lượt', () => {
@@ -65,6 +68,15 @@ describe('Vòng đánh và bỏ lượt', () => {
     s = applyMove(s, 0, P('5S 5C'));
     expect(validateMove(s, 1, P('6S'))).not.toBeNull();
     expect(validateMove(s, 1, P('6S 6C'))).toBeNull();
+  });
+
+  it('mặc định đánh ngược chiều kim đồng hồ: Bạn → phải (ghế 3) → trên → trái', () => {
+    expect(DEFAULT_RULES.direction).toBe('ccw');
+    let s = createCustomState({ rules: DEFAULT_RULES, hands: ['5S 9S', '6S 7C', '7S 8C', '8S 9C'].map(C), turn: 0 });
+    s = applyMove(s, 0, P('5S'));
+    expect(s.turn).toBe(3);
+    s = applyMove(s, 3, P('8S'));
+    expect(s.turn).toBe(2);
   });
 
   it('chiều ngược kim đồng hồ', () => {

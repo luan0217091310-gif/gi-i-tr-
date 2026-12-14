@@ -29,15 +29,15 @@ export function BaccaratSidebar({
   ];
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-amber-300/30 bg-black/45 p-[clamp(6px,1vmin,10px)]">
-      <div className="mb-1.5 grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-black/40 p-0.5">
+    <div className="surface flex h-full flex-col overflow-hidden p-3">
+      <div className="mb-3 flex shrink-0 gap-1 border-b border-line/[0.08]">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`min-h-[30px] truncate rounded-lg px-1 text-[clamp(9px,1.5vmin,11px)] font-bold transition ${
-              tab === t.id ? 'bg-amber-400 text-amber-950' : 'text-slate-200 hover:bg-white/10'
+            className={`min-h-[40px] flex-1 truncate border-b-2 px-2 text-[13px] font-semibold transition ${
+              tab === t.id ? 'border-vang text-trung' : 'border-transparent text-tro hover:text-trung'
             }`}
           >
             {t.label}
@@ -45,7 +45,7 @@ export function BaccaratSidebar({
         ))}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
         {tab === 'roads' && <RoadsPanel results={table.results} ask={ask} onAsk={onAsk} onExpand={onExpandRoads} />}
         {tab === 'stats' && <ShoeStatsPanel table={table} />}
         {tab === 'history' && <HistoryPanel table={table} onSelect={onSelectCoup} />}

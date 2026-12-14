@@ -3,8 +3,9 @@ import { useAuth } from '../../auth/authStore';
 import { VIP_FORMULA_TEXT, VIP_TIERS } from '../../shared/vip';
 import { useApp } from '../../store/appStore';
 import { Avatar } from '../components/Avatar';
-import { DISCLAIMER } from '../components/Dialog';
-import { formatGold, signedGold } from '../format';
+import { formatGold } from '../format';
+import { AppShell, Gold, PageTitle } from '../kit/AppShell';
+import { Icon } from '../kit/Icon';
 
 /** Nén ảnh tải lên thành 160×160 JPEG (< 40KB) ngay trên trình duyệt. */
 async function resizeImageToDataUrl(file: File): Promise<string> {
@@ -48,20 +49,53 @@ export function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  const quickLinks = (
+    <div className="grid gap-3 sm:grid-cols-3">
+      {(
+        [
+          ['wallet', 'history', 'Lịch sử đã chơi', 'Các phiên và sổ giao dịch vàng.'],
+          ['stats', 'chart', 'Thống kê lãi lỗ', 'Lãi lỗ từng trò, kỹ năng Tiến Lên.'],
+          ['settings', 'settings', 'Cài đặt', 'Âm thanh, giao diện, luật chơi.'],
+        ] as const
+      ).map(([screen, icon, title, hint]) => (
+        <button key={screen} type="button" onClick={() => go(screen)} className="surface flex items-center gap-3 p-4 text-left transition hover:bg-then-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-then text-vang">
+            <Icon name={icon} size={20} />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-semibold text-trung">{title}</span>
+            <span className="block text-[13px] text-tro">{hint}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
   if (!user) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 bg-[#071510] p-6 text-center text-white">
-        <h1 className="text-2xl font-extrabold text-amber-300">Hồ sơ &amp; Cài đặt Avatar</h1>
-        <p className="max-w-md text-sm text-slate-300">Đăng nhập hoặc đăng ký tài khoản để đổi tên hiển thị, tùy chỉnh Avatar, mở khoá khung VIP và đồng bộ tiến độ học riêng của bạn.</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => auth.openAuth('login')} className="btn-primary min-h-[44px] rounded-xl px-5 font-extrabold">
-            Đăng nhập / Đăng ký
-          </button>
-          <button type="button" onClick={() => go('lobby')} className="btn-secondary min-h-[44px] rounded-xl px-5 font-bold">
-            ← Về Sảnh
-          </button>
-        </div>
-      </div>
+      <AppShell active="me">
+        <PageTitle title="Tôi" lead="Hồ sơ, cấp VIP và lịch sử chơi của bạn." />
+        <section className="surface mb-6 flex flex-col items-center gap-5 px-6 py-10 text-center sm:flex-row sm:text-left">
+          <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full ring-4 ring-vang/40">
+            <Avatar variant={0} human />
+          </div>
+          <div className="max-w-lg">
+            <h2 className="font-display text-[26px] font-bold leading-tight text-trung">Bạn đang chơi với tư cách khách</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-tro">
+              Tạo tài khoản để đặt tên hiển thị, chọn ảnh đại diện, lên cấp VIP, nhận quà mỗi ngày và giữ tiến độ trên mọi máy.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
+              <button type="button" onClick={() => auth.openAuth('register')} className="btn-primary min-h-[48px] rounded-xl px-6 font-bold">
+                Tạo tài khoản
+              </button>
+              <button type="button" onClick={() => auth.openAuth('login')} className="btn-secondary min-h-[48px] rounded-xl px-5 font-semibold">
+                Đăng nhập
+              </button>
+            </div>
+          </div>
+        </section>
+        {quickLinks}
+      </AppShell>
     );
   }
 
@@ -70,10 +104,9 @@ export function ProfileScreen() {
     if (!file) return;
     setMsg(null);
     try {
-      const dataUrl = await resizeImageToDataUrl(file);
-      setAvatarImg(dataUrl);
+      setAvatarImg(await resizeImageToDataUrl(file));
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : 'Lỗi tải ảnh.' });
+      setMsg({ ok: false, text: err instanceof Error ? err.message : 'Không tải được ảnh.' });
     }
   };
 
@@ -82,111 +115,124 @@ export function ProfileScreen() {
     setMsg(null);
     try {
       const res = await auth.updateProfile({ displayName: name, avatarVariant: variant, avatarImage: avatarImg });
-      if (res.ok) setMsg({ ok: true, text: 'Đã lưu hồ sơ và Avatar thành công!' });
-      else setMsg({ ok: false, text: res.error ?? 'Không lưu được hồ sơ.' });
+      if (res.ok) setMsg({ ok: true, text: 'Đã lưu hồ sơ.' });
+      else setMsg({ ok: false, text: res.error ?? 'Không lưu được hồ sơ. Thử lại sau ít phút.' });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071510_75%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-amber-300/20 bg-black/45 px-4 py-2.5 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => go('lobby')} className="btn-secondary min-h-[40px] rounded-full px-4 text-sm font-bold">
-            ← Sảnh
+    <AppShell active="me">
+      <PageTitle
+        title="Tôi"
+        lead="Hồ sơ, cấp VIP và lịch sử chơi của bạn."
+        actions={
+          <button
+            type="button"
+            onClick={async () => {
+              await auth.logout();
+              go('landing');
+            }}
+            className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold"
+          >
+            Đăng xuất
           </button>
-          <h1 className="text-lg font-extrabold text-amber-300">Hồ sơ cá nhân &amp; Cấp VIP</h1>
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            await auth.logout();
-            go('landing');
-          }}
-          className="btn-danger min-h-[38px] rounded-xl px-4 text-xs font-extrabold"
-        >
-          Đăng xuất
-        </button>
-      </header>
+        }
+      />
 
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-5">
-        {/* Thẻ hồ sơ + VIP */}
-        <section className="rounded-3xl border border-amber-300/35 bg-black/40 p-5">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full ring-4 shadow-xl" style={{ ['--tw-ring-color' as string]: user.vipRing }}>
-              {avatarImg ? <img src={avatarImg} alt="" className="h-full w-full object-cover" /> : <Avatar variant={variant} human />}
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-extrabold text-white">{user.displayName}</h2>
-                <span className="rounded-full border border-amber-300/60 bg-amber-400/20 px-3 py-0.5 text-xs font-extrabold text-amber-200">
-                  {user.vipName}
+      {/* Thẻ hồ sơ + VIP */}
+      <section className="surface mb-6 p-5 sm:p-6" aria-label="Hồ sơ">
+        <div className="flex flex-wrap items-center gap-5">
+          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full ring-4" style={{ ['--tw-ring-color' as string]: user.vipRing }}>
+            {avatarImg ? <img src={avatarImg} alt="" className="h-full w-full object-cover" /> : <Avatar variant={variant} human />}
+          </div>
+          <div className="min-w-0 flex-1 basis-[240px]">
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-[28px] font-bold leading-tight text-trung">{user.displayName}</span>
+              <span className="rounded-full border border-vang/50 px-3 py-0.5 text-[13px] font-semibold text-vang">{user.vipName}</span>
+            </p>
+            <p className="text-[14px] text-tro">{user.email}</p>
+            <div className="mt-3">
+              <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-[13px]">
+                <span className="text-trung">Điểm VIP {formatGold(user.vipPoints)}</span>
+                <span className="text-tro">
+                  {user.nextVipName ? `Tới ${user.nextVipName} cần ${formatGold(user.nextVipPoints ?? 0)}` : 'Đã ở bậc cao nhất'}
                 </span>
               </div>
-              <div className="text-xs text-slate-300">{user.email}</div>
-              <div className="pt-1">
-                <div className="mb-1 flex justify-between text-xs font-bold">
-                  <span className="text-amber-200">Điểm VIP: {formatGold(user.vipPoints)}</span>
-                  <span className="text-emerald-300">
-                    {user.nextVipName ? `Tiếp theo: ${user.nextVipName} (${formatGold(user.nextVipPoints ?? 0)})` : 'Đạt bậc cao nhất!'}
-                  </span>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" style={{ width: `${Math.round(user.vipProgress * 100)}%` }} />
-                </div>
+              <div
+                className="h-2.5 overflow-hidden rounded-full bg-then-4"
+                role="progressbar"
+                aria-label="Tiến độ lên bậc VIP"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(user.vipProgress * 100)}
+              >
+                <div className="h-full rounded-full bg-vang" style={{ width: `${Math.round(user.vipProgress * 100)}%` }} />
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-center text-xs">
-            <div className="rounded-2xl bg-white/5 p-3">
-              <div className="text-slate-400">Số dư ví</div>
-              <div className="mt-1 text-base font-extrabold text-amber-300">{formatGold(user.balance)}</div>
-            </div>
-            <div className="rounded-2xl bg-white/5 p-3">
-              <div className="text-slate-400">Tiến Lên (kỹ năng)</div>
-              <div className="mt-1 text-base font-extrabold text-emerald-300">
-                {user.tienLenWins}/{user.tienLenGames} ({user.tienLenWinRate}%)
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white/5 p-3">
-              <div className="text-slate-400">Học tập</div>
-              <div className="mt-1 text-base font-extrabold text-sky-300">
-                {user.lessonsDone}/10 bài · {user.puzzlesSolved}/16 thế
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white/5 p-3">
-              <div className="text-slate-400">Baccarat &amp; Tài Xỉu</div>
-              <div className="mt-1 text-base font-extrabold text-white">
-                {user.chanceGames} ván ({signedGold(user.chanceNetProfit)})
-              </div>
-            </div>
+        <dl className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <div className="rounded-xl bg-then px-4 py-3">
+            <dt className="text-[13px] text-tro">Số dư ví</dt>
+            <dd className="mt-1">
+              <Gold value={user.balance} />
+            </dd>
           </div>
-          <p className="mt-3 text-[11px] text-slate-400">{VIP_FORMULA_TEXT}</p>
-        </section>
-
-        {/* Chỉnh sửa tên & Avatar */}
-        <section className="rounded-3xl border border-white/15 bg-black/35 p-5 space-y-4">
-          <h2 className="text-lg font-extrabold text-amber-300">Chỉnh tên hiển thị &amp; Ảnh đại diện (Avatar)</h2>
-
-          <div>
-            <label htmlFor="prof-name" className="mb-1 block text-xs font-bold text-slate-300">
-              Tên hiển thị (2–28 ký tự)
-            </label>
-            <input
-              id="prof-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="min-h-[44px] w-full max-w-md rounded-xl border border-white/20 bg-black/45 px-3 text-sm text-white outline-none focus:border-amber-300"
-            />
+          <div className="rounded-xl bg-then px-4 py-3">
+            <dt className="text-[13px] text-tro">Tiến Lên</dt>
+            <dd className="mt-1 font-display text-[18px] font-bold tabular text-trung">
+              {user.tienLenWins}/{user.tienLenGames} thắng, {user.tienLenWinRate}%
+            </dd>
           </div>
+          <div className="rounded-xl bg-then px-4 py-3">
+            <dt className="text-[13px] text-tro">Học</dt>
+            <dd className="mt-1 font-display text-[18px] font-bold tabular text-trung">
+              {user.lessonsDone}/10 bài, {user.puzzlesSolved}/16 thế
+            </dd>
+          </div>
+          <div className="rounded-xl bg-then px-4 py-3">
+            <dt className="text-[13px] text-tro">Baccarat và Tài Xỉu</dt>
+            <dd className="mt-1 flex flex-wrap items-center gap-x-2 font-display text-[18px] font-bold tabular text-trung">
+              {user.chanceGames} ván <Gold value={user.chanceNetProfit} size="sm" signed />
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-[13px] leading-relaxed text-tro">{VIP_FORMULA_TEXT}</p>
+      </section>
 
-          <div>
-            <div className="mb-2 text-xs font-bold text-slate-300">Chọn Avatar SVG có sẵn</div>
-            <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
-              {Array.from({ length: 8 }).map((_, i) => (
+      <div className="mb-6">{quickLinks}</div>
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        {/* Tên & ảnh đại diện */}
+        <section className="surface p-5 sm:p-6" aria-labelledby="ho-so-sua">
+          <h2 id="ho-so-sua" className="mb-4 font-display text-[22px] font-bold text-trung">
+            Tên và ảnh đại diện
+          </h2>
+          <label htmlFor="prof-name" className="mb-1.5 block text-[14px] font-semibold text-trung">
+            Tên hiển thị
+          </label>
+          <input
+            id="prof-name"
+            type="text"
+            value={name}
+            maxLength={28}
+            autoComplete="nickname"
+            onChange={(e) => setName(e.target.value)}
+            aria-describedby="prof-name-hint"
+            className="min-h-[48px] w-full max-w-md rounded-xl border border-line/15 bg-then px-4 text-[16px] text-trung outline-none transition focus:border-vang"
+          />
+          <p id="prof-name-hint" className="mt-1 text-[13px] text-tro">
+            Từ 2 tới 28 ký tự.
+          </p>
+
+          <p className="mb-2 mt-5 text-[14px] font-semibold text-trung">Chọn ảnh có sẵn</p>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {Array.from({ length: 8 }).map((_, i) => {
+              const on = !avatarImg && variant === i;
+              return (
                 <button
                   key={i}
                   type="button"
@@ -194,55 +240,66 @@ export function ProfileScreen() {
                     setAvatarImg(null);
                     setVariant(i);
                   }}
-                  className={`aspect-square overflow-hidden rounded-full border-2 p-0.5 transition ${
-                    !avatarImg && variant === i ? 'border-amber-300 scale-105 ring-2 ring-amber-300/60' : 'border-white/15 opacity-80 hover:opacity-100'
-                  }`}
-                  aria-label={`Chọn avatar mẫu ${i + 1}`}
+                  aria-pressed={on}
+                  className={`aspect-square overflow-hidden rounded-full border-2 p-0.5 transition ${on ? 'border-vang' : 'border-line/15 opacity-80 hover:opacity-100'}`}
+                  aria-label={`Ảnh mẫu ${i + 1}`}
                 >
                   <Avatar variant={i} human={i === 0} />
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="btn-secondary inline-flex min-h-[40px] cursor-pointer items-center rounded-xl px-4 text-xs font-bold">
-              Tải ảnh đại diện (PNG/JPG/WebP)
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onUpload} className="hidden" />
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <label className="btn-secondary inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-xl px-4 font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-vang">
+              <Icon name="upload" size={18} />
+              Tải ảnh của bạn
+              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onUpload} className="sr-only" />
             </label>
             {avatarImg && (
-              <button type="button" onClick={() => setAvatarImg(null)} className="btn-secondary min-h-[40px] rounded-xl px-3 text-xs font-bold">
-                Dùng lại Avatar SVG
+              <button type="button" onClick={() => setAvatarImg(null)} className="btn-ghost min-h-[46px] rounded-xl px-3 font-semibold">
+                Dùng ảnh có sẵn
               </button>
             )}
           </div>
+          <p className="mt-1 text-[13px] text-tro">PNG, JPEG hoặc WebP, tối đa 5MB. Ảnh được thu nhỏ ngay trên máy bạn.</p>
 
           {msg && (
-            <div className={`rounded-xl px-3 py-2 text-xs font-bold ${msg.ok ? 'bg-emerald-500/20 text-emerald-200' : 'bg-red-500/20 text-red-200'}`}>
+            <p role={msg.ok ? 'status' : 'alert'} className={`mt-4 rounded-xl px-4 py-2.5 text-[14px] ${msg.ok ? 'bg-ngoc/15 text-trung' : 'bg-son/20 text-trung'}`}>
               {msg.text}
-            </div>
+            </p>
           )}
 
-          <button type="button" disabled={busy} onClick={() => void onSave()} className="btn-primary min-h-[44px] rounded-xl px-6 text-sm font-extrabold">
-            {busy ? 'Đang lưu…' : 'Lưu thay đổi hồ sơ'}
+          <button type="button" disabled={busy} onClick={() => void onSave()} className="btn-primary mt-5 min-h-[48px] rounded-xl px-6 font-bold">
+            {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
           </button>
         </section>
 
-        {/* Bảng quy định 7 bậc VIP */}
-        <section className="rounded-3xl border border-white/15 bg-black/30 p-4">
-          <h3 className="mb-3 text-sm font-extrabold text-amber-300">Bảng quy định 7 bậc VIP</h3>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {VIP_TIERS.map((t) => (
-              <div key={t.level} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${t.badgeBg} ${user.vipLevel === t.level ? 'ring-2 ring-amber-300' : ''}`}>
-                <span className={`font-extrabold ${t.badgeText}`}>{t.name}</span>
-                <span className="text-white/80">{formatGold(t.minPoints)}+ điểm</span>
-              </div>
-            ))}
-          </div>
+        {/* Bậc VIP */}
+        <section className="surface p-5 sm:p-6" aria-labelledby="ho-so-vip">
+          <h2 id="ho-so-vip" className="mb-4 font-display text-[22px] font-bold text-trung">
+            Bảy bậc VIP
+          </h2>
+          <ol className="space-y-1.5">
+            {VIP_TIERS.map((t) => {
+              const mine = user.vipLevel === t.level;
+              return (
+                <li
+                  key={t.level}
+                  className={`flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-[14px] ${mine ? 'bg-then-3 shadow-[inset_0_0_0_1.5px_rgba(216,166,72,0.6)]' : 'bg-then'}`}
+                >
+                  <span className="flex items-center gap-2.5 font-semibold text-trung">
+                    <span className="h-3 w-3 rounded-full" style={{ background: t.ringColor }} aria-hidden="true" />
+                    {t.name.replace(' · ', ', ')}
+                    {mine && <span className="text-[12px] font-semibold text-vang">Bạn ở đây</span>}
+                  </span>
+                  <span className="tabular text-tro">từ {formatGold(t.minPoints)}</span>
+                </li>
+              );
+            })}
+          </ol>
         </section>
-
-        <footer className="pb-4 text-center text-xs text-white/55">{DISCLAIMER}</footer>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

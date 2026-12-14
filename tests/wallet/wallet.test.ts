@@ -188,7 +188,7 @@ describe('Ví vàng — store + khôi phục khi tải lại trang', () => {
 
 describe('Phạt rời bàn (engine)', () => {
   it('4 người, Xếp hạng: 2B + thối heo', () => {
-    let s = createCustomState({ rules: DEFAULT_RULES, hands: [C('2H 5S 9C'), C('3S 4S'), C('6S'), C('7S 8S')], turn: 1 });
+    let s = createCustomState({ rules: { ...DEFAULT_RULES, direction: 'cw' }, hands: [C('2H 5S 9C'), C('3S 4S'), C('6S'), C('7S 8S')], turn: 1 });
     s = applyMove(s, 1, { type: 'play', cards: C('3S') });
     const pen = forfeitPenalty(s, 0);
     expect(pen?.amount).toBe(3);
@@ -196,7 +196,7 @@ describe('Phạt rời bàn (engine)', () => {
   });
 
   it('Đếm lá: số lá × 0,1B + thối', () => {
-    const s = createCustomState({ rules: { ...DEFAULT_RULES, endMode: 'count' }, hands: [C('2S 5S 9C 10D'), C('3S 4S'), C('6S'), C('7S 8S')], turn: 1 });
+    const s = createCustomState({ rules: { ...DEFAULT_RULES, direction: 'cw', endMode: 'count' }, hands: [C('2S 5S 9C 10D'), C('3S 4S'), C('6S'), C('7S 8S')], turn: 1 });
     expect(forfeitPenalty(s, 0)?.amount).toBe(0.9);
   });
 });

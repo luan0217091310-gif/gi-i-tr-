@@ -1,15 +1,15 @@
-import { motion } from 'framer-motion';
 import { useSettings } from '../../store/settingsStore';
-import { shortGold } from '../../ui/format';
+import { ChipStack } from '../../ui/kit/ChipThrow';
+import { Icon } from '../../ui/kit/Icon';
 import { BET_LABELS, type BetType, SIDE_BETS, type TableType, payoutLabel } from '../engine/baccarat.config';
 import type { Bets, Outcome } from '../engine/payouts';
 import { BET_GUIDES } from '../explain/betInfo';
-import { Chip } from './Chip';
 
+/** Ba cửa chính: màu ngữ nghĩa cố định Con = chàm, Hòa = ngọc, Cái = son. */
 const MAIN_STYLE: Record<'player' | 'tie' | 'banker', string> = {
-  player: 'border-blue-400 bg-blue-700/35 text-blue-100',
-  tie: 'border-emerald-400 bg-emerald-700/35 text-emerald-100',
-  banker: 'border-red-400 bg-red-700/35 text-red-100',
+  player: 'bg-[linear-gradient(160deg,#27407a,#1a2c57)] text-[#e3ebff] border-[#5f86d6]/60',
+  tie: 'bg-[linear-gradient(160deg,#1d5a46,#133d30)] text-[#ddf3ea] border-[#5fb393]/60',
+  banker: 'bg-[linear-gradient(160deg,#7a2418,#561810)] text-[#ffe6df] border-[#d9624a]/60',
 };
 
 function Spot({
@@ -21,6 +21,7 @@ function Spot({
   disabled,
   onPlace,
   onInfo,
+  chipDelay,
 }: {
   bet: BetType;
   amount: number;
@@ -28,52 +29,49 @@ function Spot({
   table: TableType;
   main?: boolean;
   disabled: boolean;
-  onPlace: (b: BetType) => void;
+  onPlace: (b: BetType, el: HTMLElement) => void;
   onInfo?: (b: BetType) => void;
+  chipDelay: number;
 }) {
   const showLearn = useSettings((s) => s.bacExplain);
   const guide = BET_GUIDES[bet];
   const edgeVal = bet === 'banker' && table === 'noCommission' && guide.refEdgeNoCommission !== undefined ? guide.refEdgeNoCommission : guide.refEdge;
-  const edgeText = `Lợi thế nhà cái ~${(edgeVal * 100).toFixed(2).replace('.', ',')}%`;
-  const style = main ? MAIN_STYLE[bet as 'player' | 'tie' | 'banker'] : 'border-amber-200/40 bg-black/25 text-amber-50';
-  const glow = outcome === 'win' ? 'ring-4 ring-amber-300 shadow-[0_0_18px_4px_rgba(252,211,77,0.65)]' : outcome === 'lose' && amount > 0 ? 'opacity-55' : '';
+  const edgeText = `Nhà cái lợi ${(edgeVal * 100).toFixed(2).replace('.', ',')}%`;
+  const style = main ? MAIN_STYLE[bet as 'player' | 'tie' | 'banker'] : 'bg-then-2 text-trung border-line/12';
+  const state = outcome === 'win' ? 'o-thang' : outcome === 'lose' ? 'o-thua' : '';
   return (
-    <div className="relative min-h-[44px] min-w-0">
+    <div className="relative min-h-[52px] min-w-0">
       <button
         type="button"
         disabled={disabled}
-        onClick={() => onPlace(bet)}
-        className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl border-2 px-1 text-center transition active:scale-[0.97] disabled:cursor-default ${!main && onInfo ? 'pt-3' : ''} ${style} ${glow}`}
-        aria-label={`Đặt cửa ${BET_LABELS[bet]}, trả ${payoutLabel(bet, table)}${amount ? `, đang đặt ${amount}` : ''}`}
+        data-wide={main ? '1' : undefined}
+        onClick={(e) => onPlace(bet, e.currentTarget)}
+        className={`o-cuoc relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl border px-1.5 text-center disabled:cursor-default ${style} ${state}`}
+        aria-label={`Đặt cửa ${BET_LABELS[bet]}, trả ${payoutLabel(bet, table)}${amount ? `, đang đặt ${amount} vàng` : ''}${outcome === 'win' ? ', cửa này thắng' : ''}`}
       >
-        <span className={`font-extrabold leading-tight ${main ? 'text-[clamp(15px,3.2vmin,30px)] tracking-wider' : 'text-[clamp(10px,1.8vmin,15px)]'}`}>{BET_LABELS[bet]}</span>
-        <span className={`leading-tight opacity-85 ${main ? 'text-[clamp(11px,1.9vmin,16px)]' : 'text-[clamp(9px,1.5vmin,12px)]'}`}>{payoutLabel(bet, table)}</span>
-        {main && bet === 'banker' && table === 'noCommission' && <span className="text-[clamp(9px,1.4vmin,12px)] opacity-75">Cái thắng 6 điểm: 0,5:1</span>}
-        {main && showLearn && (
-          <span className="mt-0.5 hidden rounded-full bg-black/35 px-2 py-0.5 text-[clamp(9px,1.35vmin,11px)] font-semibold text-amber-200/90 sm:inline-block">
-            {edgeText}
+        {outcome === 'win' && (
+          <span className={`nhan-thang absolute right-1.5 z-[4] rounded-full bg-[#fde7a6] font-bold text-[#3a2410] shadow-[0_2px_8px_rgba(0,0,0,0.4)] ${main ? 'top-2 px-3 py-0.5 text-[14px]' : 'top-1 px-2 text-[12px]'}`}>
+            Thắng
           </span>
         )}
-        {amount > 0 && (
-          <motion.span
-            key={amount}
-            initial={{ scale: 1.4, y: -6 }}
-            animate={{ scale: 1, y: 0 }}
-            className={`absolute ${main ? 'bottom-1 right-1 h-[clamp(26px,6vmin,44px)]' : 'right-0.5 top-0.5 h-[clamp(20px,4vmin,30px)]'} flex aspect-square items-center`}
-          >
-            <Chip value={amount} label={shortGold(amount)} />
-          </motion.span>
-        )}
+        <span
+          className={`font-display font-bold leading-[1.05] ${main ? 'text-[clamp(22px,3.6vw,38px)]' : 'text-[clamp(13px,1.25vw,16px)]'}`}
+        >
+          {BET_LABELS[bet]}
+        </span>
+        <span className={`mt-0.5 tabular leading-tight opacity-85 ${main ? 'text-[clamp(13px,1.3vw,16px)]' : 'text-[12px]'}`}>{payoutLabel(bet, table)}</span>
+        {main && bet === 'banker' && table === 'noCommission' && <span className="text-[12px] opacity-75">Cái thắng 6 điểm trả 0,5:1</span>}
+        {main && showLearn && <span className="mt-1 hidden rounded-full bg-black/30 px-2.5 py-0.5 text-[12px] font-medium sm:inline-block">{edgeText}</span>}
+        {amount > 0 && <ChipStack amount={amount} wide={main} delayMs={chipDelay} />}
       </button>
       {onInfo && (
         <button
           type="button"
           onClick={() => onInfo(bet)}
-          className="absolute left-1 top-1 grid h-5 w-5 place-items-center rounded-full border border-amber-300/40 bg-slate-950/80 text-[10px] font-extrabold text-amber-200 transition hover:bg-amber-400 hover:text-amber-950"
-          aria-label={`Thông tin cửa ${BET_LABELS[bet]}`}
-          title={`Xem luật & lợi thế nhà cái của ${BET_LABELS[bet]}`}
+          className="absolute left-0.5 top-0.5 grid h-8 w-8 place-items-center rounded-full text-current opacity-60 transition hover:opacity-100"
+          aria-label={`Luật và tỉ lệ của cửa ${BET_LABELS[bet]}`}
         >
-          i
+          <Icon name="info" size={16} />
         </button>
       )}
     </div>
@@ -87,13 +85,16 @@ export function BetBoard({
   disabled,
   onPlace,
   onInfo,
+  chipDelay = 0,
 }: {
   bets: Bets;
   outcomes: Partial<Record<BetType, Outcome>> | null;
   table: TableType;
   disabled: boolean;
-  onPlace: (b: BetType) => void;
+  onPlace: (b: BetType, el: HTMLElement) => void;
   onInfo?: (b: BetType) => void;
+  /** Chờ phỉnh bay tới rồi mới hiện lá trên cùng của chồng. */
+  chipDelay?: number;
 }) {
   const props = (b: BetType) => ({
     bet: b,
@@ -103,18 +104,19 @@ export function BetBoard({
     disabled,
     onPlace,
     onInfo,
+    chipDelay,
   });
   return (
-    <div className="flex h-full flex-col gap-[clamp(4px,1vmin,8px)]">
-      <div className="grid flex-[2] grid-cols-5 gap-[clamp(3px,0.8vmin,6px)] sm:grid-cols-9">
-        {SIDE_BETS.map((b) => (
-          <Spot key={b} {...props(b)} />
-        ))}
-      </div>
-      <div className="grid flex-[3] grid-cols-[1fr_0.7fr_1fr] gap-[clamp(4px,1vmin,8px)]">
+    <div className="flex h-full flex-col gap-2">
+      <div className="grid flex-[3] grid-cols-[1fr_0.72fr_1fr] gap-2">
         <Spot {...props('player')} main />
         <Spot {...props('tie')} main />
         <Spot {...props('banker')} main />
+      </div>
+      <div className="grid flex-[2] grid-cols-3 gap-1.5 sm:grid-cols-5 xl:grid-cols-9">
+        {SIDE_BETS.map((b) => (
+          <Spot key={b} {...props(b)} />
+        ))}
       </div>
     </div>
   );

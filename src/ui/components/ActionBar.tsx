@@ -15,13 +15,13 @@ interface Props {
   onUndo?: () => void;
 }
 
-const base = 'min-h-[44px] h-[9.5cqh] rounded-[1.2cqh] px-[1.4cqw] text-[2.4cqh] font-extrabold tracking-wide transition active:scale-95';
+const base = 'min-h-[44px] h-[9.2cqh] rounded-[1.3cqh] px-[1.4cqw] text-[2.3cqh] font-bold tracking-wide transition active:scale-95';
 
 /** Đánh (nổi bật) · Bỏ lượt · Xếp bài · Gợi ý · Đi lại · Chọn lại */
 export function ActionBar(p: Props) {
   return (
-    <div className="flex items-center gap-[0.8cqw]">
-      <button type="button" className={`${base} btn-secondary`} onClick={p.onSort} title="Xếp bài">
+    <div className="flex items-center gap-[0.75cqw]">
+      <button type="button" className={`${base} btn-secondary`} onClick={p.onSort} title="Đổi kiểu xếp bài">
         Xếp: {p.sortMode === 'rank' ? 'số' : 'bộ'}
       </button>
       <button type="button" className={`${base} btn-secondary`} onClick={p.onClear} disabled={!p.hasSelection}>
@@ -45,7 +45,12 @@ export function ActionBar(p: Props) {
       >
         Bỏ lượt
       </button>
-      <button type="button" className={`${base} btn-primary min-w-[12cqw] text-[2.9cqh]`} onClick={p.onPlay} disabled={!p.myTurn || !p.canPlay}>
+      <button
+        type="button"
+        className={`${base} btn-primary min-w-[12cqw] font-display text-[3cqh]`}
+        onClick={p.onPlay}
+        disabled={!p.myTurn || !p.canPlay}
+      >
         Đánh
       </button>
     </div>

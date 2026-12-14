@@ -13,14 +13,14 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Bài Vui — Tiến Lên & Baccarat',
-        short_name: 'Bài Vui',
-        description: 'Chơi Tiến Lên Miền Nam với HLV và Baccarat (shoe 8 bộ, đủ 5 bảng cầu). Trò chơi giải trí – vàng ảo không có giá trị quy đổi.',
+        name: 'Sảnh Bài Việt',
+        short_name: 'Sảnh Bài',
+        description: 'Tiến Lên Miền Nam có huấn luyện viên, Baccarat và Tài Xỉu. Trò chơi giải trí – vàng ảo không có giá trị quy đổi.',
         lang: 'vi',
-        theme_color: '#0E5A3A',
-        background_color: '#0b2e20',
+        theme_color: '#1c1411',
+        background_color: '#1c1411',
         display: 'fullscreen',
-        orientation: 'landscape',
+        orientation: 'any',
         start_url: './',
         scope: './',
         icons: [
@@ -47,7 +47,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:3001',
+        target: process.env.API_TARGET ?? 'http://127.0.0.1:3001',
         changeOrigin: true,
       },
     },

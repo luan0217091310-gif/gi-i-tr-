@@ -51,7 +51,7 @@ interface BacStore {
   open: (tableType: TableType, gold: number, sessionId: string | null) => void;
   close: () => void;
   setChip: (v: number) => void;
-  place: (bet: BetType) => void;
+  place: (bet: BetType, amount?: number, silent?: boolean) => boolean;
   undo: () => void;
   clear: () => void;
   rebet: () => void;
@@ -250,17 +250,19 @@ export const useBaccarat = create<BacStore>((set, get) => {
       removeKey(KEYS.bacSession);
     },
     setChip: (v) => set({ chip: v }),
-    place: (bet) => {
-      if (get().phase === 'dealing') return;
+    place: (bet, amount, silent = false) => {
+      if (get().phase === 'dealing') return false;
       if (get().phase === 'result') finishResultHold();
       const t = get().table;
-      if (!t) return;
+      if (!t) return false;
       try {
-        setTable(placeChip(t, bet, get().chip));
-        playSfx('chip');
+        setTable(placeChip(t, bet, amount ?? get().chip));
+        if (!silent) playSfx('chip');
         persist();
+        return true;
       } catch (e) {
         get().showToast(e instanceof Error ? e.message : 'Không đặt được');
+        return false;
       }
     },
     undo: () => {

@@ -20,6 +20,7 @@ import { Avatar } from '../components/Avatar';
 import { CardBack, CardFace } from '../components/Card';
 import { DISCLAIMER } from '../components/Dialog';
 import { formatGold } from '../format';
+import { Icon } from '../kit/Icon';
 
 const ROOM_STORAGE_KEY = 'huuluan:lastOnlineRoom';
 
@@ -151,41 +152,46 @@ export function TienLenOnlineTable({ code }: { code: string }) {
   const turnRemSec = room?.turnDeadline ? Math.max(0, Math.ceil((room.turnDeadline - nowMs) / 1000)) : null;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#124530_0%,#06140e_80%)] text-white">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-300/20 bg-black/45 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => void handleLeave()} className="btn-secondary min-h-[38px] rounded-lg px-3 text-xs font-bold">
-            ← Rời phòng
+    <div className="giu-toi flex h-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_50%_0%,#2d1712_0%,#140d0b_70%)] text-trung">
+      <header className="vt-dau-trang flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line/[0.08] bg-[#160f0c]/95 px-3 py-2 backdrop-blur-md">
+        <div className="flex min-w-0 items-center gap-2">
+          <button type="button" onClick={() => void handleLeave()} className="btn-ghost min-h-[42px] shrink-0 rounded-lg px-2.5 text-[14px] font-semibold text-tro hover:text-trung">
+            <Icon name="back" size={18} />
+            <span className="hidden sm:inline">Rời phòng</span>
           </button>
-          <div className="leading-tight">
+          <div className="min-w-0 leading-tight">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-extrabold text-amber-300">{room?.title ?? `Phòng ${code}`}</span>
+              <span className="truncate font-display text-[18px] font-bold text-trung sm:text-[20px]">{room?.title ?? `Phòng ${code}`}</span>
               <button
                 type="button"
                 onClick={copyCode}
-                className="rounded-md border border-amber-300/50 bg-amber-400/20 px-2 py-0.5 font-mono text-xs font-black text-amber-200 hover:bg-amber-400/35"
+                className="rounded-md border border-vang/45 bg-vang/15 px-2 py-0.5 font-mono text-[12px] font-bold text-vang hover:bg-vang/25"
                 title="Bấm để sao chép mã phòng mời bạn bè"
               >
-                Mã: {code} 📋
+                Mã: {code}
               </button>
-              {room && <span className="text-xs text-emerald-200">Cược: <b>{formatGold(room.bet)}</b></span>}
+              {room && <span className="text-[13px] text-tro">Cược: <b className="tabular text-vang">{formatGold(room.bet)}</b></span>}
             </div>
-            <div className="text-[10px] text-white/60">Chế độ Online đồng bộ Server · Mỗi người chỉ thấy bài của chính mình</div>
+            <div className="truncate text-[12px] text-tro">Chế độ Online đồng bộ Server · Mỗi người chỉ thấy bài của chính mình</div>
           </div>
         </div>
-        {turnRemSec !== null && room?.status === 'playing' && (
-          <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${turnRemSec <= 6 ? 'bg-red-600 text-white' : 'bg-black/55 text-amber-200'}`}>
-            Thời gian lượt: {turnRemSec}s
+        {turnRemSec !== null && room?.status === 'playing' && view && (
+          <span
+            role="timer"
+            className={`flex items-center gap-2 rounded-full border px-3.5 py-1 text-[13px] font-semibold ${turnRemSec <= 5 ? 'dong-ho-gap border-son-sang/60 bg-son text-white' : 'border-line/12 bg-then-2 text-trung'}`}
+          >
+            Lượt của {view.turn === mySeat ? 'bạn' : (room.seats.find((x) => x.seatIndex === view.turn)?.name ?? 'người chơi')}
+            <b className="font-display text-[19px] tabular">{turnRemSec}</b> giây
           </span>
         )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 scroll-thin">
         {!room ? (
-          <div className="py-12 text-center text-sm text-slate-300">Đang kết nối phòng {code}…</div>
+          <div className="py-12 text-center text-sm text-tro">Đang kết nối phòng {code}…</div>
         ) : (
-          <div className="mx-auto grid max-w-6xl gap-3 lg:grid-cols-[1fr_270px]">
-            <div className="space-y-3">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="min-w-0 space-y-3">
               {/* Danh sách ghế / Đối thủ */}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {room.seats.map((s) => {
@@ -196,48 +202,59 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                   return (
                     <div
                       key={s.seatIndex}
-                      className={`rounded-2xl border p-2.5 transition ${
-                        isTurn ? 'border-amber-300 bg-amber-400/15 ring-2 ring-amber-300/60' : 'border-white/15 bg-black/35'
+                      className={`surface rounded-2xl p-2.5 transition ${
+                        isTurn ? 'luot-sang border-vang/70 bg-vang/10' : ''
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-amber-300/50">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full ring-2 ring-vang/50">
                           {s.avatarImage ? <img src={s.avatarImage} alt="" className="h-full w-full object-cover" /> : <Avatar variant={s.avatarVariant} human={!s.isBot} />}
                         </div>
                         <div className="min-w-0 leading-tight">
-                          <div className="truncate text-xs font-extrabold text-white">
-                            {s.name} {s.playerId === room.hostId ? '👑' : ''}
+                          <div className="truncate text-[13px] font-bold text-trung">
+                            {s.name} {s.playerId === room.hostId ? '· Chủ' : ''}
                           </div>
-                          <div className="text-[10px] text-amber-200">
+                          <div className="text-[11px] text-tro">
                             {s.isBot ? 'Máy AI' : `VIP ${s.vipLevel}`} {s.disconnected ? '· Mất mạng' : ''}
                           </div>
                         </div>
                       </div>
-                      <div className="mt-2 flex items-center justify-between text-[11px]">
+                      <div className="mt-2 flex items-center justify-between text-[12px]">
                         {room.status === 'waiting' ? (
-                          <span className={s.ready ? 'font-bold text-emerald-300' : 'text-slate-400'}>{s.ready ? '✓ Sẵn sàng' : 'Chưa sẵn sàng'}</span>
+                          <span className={s.ready ? 'font-semibold text-ngoc-sang' : 'text-tro'}>{s.ready ? '✓ Sẵn sàng' : 'Chưa sẵn sàng'}</span>
                         ) : (
                           <>
-                            <span className="font-bold text-white">
+                            <span className="font-semibold text-trung">
                               {placeIdx >= 0 ? `Về ${['Nhất', 'Nhì', 'Ba', 'Bét'][placeIdx]}` : `${count} lá`}
                             </span>
-                            {passed && !isTurn && <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">đã bỏ</span>}
-                            {count === 1 && placeIdx < 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-extrabold">BÁO!</span>}
+                            {passed && !isTurn && <span className="rounded bg-then px-1.5 py-0.5 text-[11px] text-tro">đã bỏ</span>}
+                            {isTurn && turnRemSec !== null && (
+                              <span className={`font-display text-[18px] font-bold tabular ${turnRemSec <= 5 ? 'text-son-sang' : 'text-vang'}`}>{turnRemSec}s</span>
+                            )}
+                            {count === 1 && placeIdx < 0 && <span className="rounded bg-son px-1.5 py-0.5 text-[11px] font-bold text-white">BÁO!</span>}
                           </>
                         )}
                       </div>
+                      {isTurn && turnRemSec !== null && (
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/40" aria-hidden="true">
+                          <div
+                            className={`h-full rounded-full ${turnRemSec <= 5 ? 'bg-son-sang' : 'bg-vang'}`}
+                            style={{ width: `${Math.min(100, (turnRemSec / 25) * 100)}%`, transition: 'width 1s linear' }}
+                          />
+                        </div>
+                      )}
                     </div>
                   );
                 })}
               </div>
 
-              {/* Mặt bàn trung tâm */}
-              <div className="felt wood-rim flex min-h-[200px] flex-col items-center justify-center rounded-3xl p-4">
+              {/* Mặt bàn Sơn mài trung tâm */}
+              <div className="tray khay-van flex min-h-[210px] flex-col items-center justify-center rounded-3xl p-4 sm:p-6">
                 {room.status === 'waiting' ? (
                   <div className="space-y-3 text-center">
-                    <div className="text-lg font-extrabold text-amber-300">Phòng chờ ({room.seats.length}/{room.maxPlayers} người)</div>
-                    <p className="text-xs text-emerald-100/85">
-                      Gửi mã <b className="rounded bg-black/40 px-2 py-0.5 font-mono text-amber-200">{room.code}</b> cho bạn bè vào cùng bàn, hoặc bấm Thêm máy để chơi ngay!
+                    <div className="font-display text-[22px] font-bold text-trung">Phòng chờ ({room.seats.length}/{room.maxPlayers} người)</div>
+                    <p className="text-[14px] text-tro">
+                      Gửi mã <b className="rounded bg-black/45 px-2 py-0.5 font-mono text-vang">{room.code}</b> cho bạn bè vào cùng bàn, hoặc thêm máy để chơi ngay.
                     </p>
                     <div className="flex flex-wrap justify-center gap-2">
                       {meSeatObj && !isHost && (
@@ -247,7 +264,7 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                             const r = await apiRoomReady(room.code, !meSeatObj.ready, playerId);
                             if (r.ok && r.data) setRoom(r.data);
                           }}
-                          className="btn-secondary min-h-[42px] rounded-xl px-4 text-sm font-bold"
+                          className="btn-secondary min-h-[44px] rounded-xl px-4 text-[14px] font-semibold"
                         >
                           {meSeatObj.ready ? 'Huỷ sẵn sàng' : 'Bấm Sẵn sàng'}
                         </button>
@@ -259,7 +276,7 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                             const r = await apiRoomFillBots(room.code, playerId);
                             if (r.ok && r.data) setRoom(r.data);
                           }}
-                          className="btn-secondary min-h-[42px] rounded-xl px-4 text-sm font-bold"
+                          className="btn-secondary min-h-[44px] rounded-xl px-4 text-[14px] font-semibold"
                         >
                           + Thêm máy lấp ghế trống
                         </button>
@@ -272,7 +289,7 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                             if (r.ok && r.data) setRoom(r.data);
                             else setToast(r.error ?? 'Chưa bắt đầu được.');
                           }}
-                          className="btn-primary min-h-[42px] rounded-xl px-6 text-sm font-extrabold"
+                          className="btn-primary min-h-[44px] rounded-xl px-6 text-[15px] font-bold"
                         >
                           Bắt đầu ván đấu
                         </button>
@@ -280,15 +297,15 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                     </div>
                   </div>
                 ) : room.status === 'ended' && room.result ? (
-                  <div className="w-full max-w-md space-y-3 rounded-2xl bg-black/55 p-4 text-center">
-                    <div className="text-xl font-extrabold text-amber-300">Kết thúc ván #{room.roundNumber}</div>
-                    <div className="space-y-1.5 text-sm">
+                  <div className="w-full max-w-md space-y-3 rounded-2xl border border-line/12 bg-black/45 p-4 text-center">
+                    <div className="font-display text-[22px] font-bold text-vang">Kết thúc ván #{room.roundNumber}</div>
+                    <div className="space-y-1.5 text-[14px]">
                       {room.result.ranking.map((seatIdx, place) => {
                         const s = room.seats[seatIdx];
                         return (
-                          <div key={seatIdx} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5">
-                            <span className="font-bold text-amber-200">{['Nhất', 'Nhì', 'Ba', 'Bét'][place] ?? `Hạng ${place + 1}`}</span>
-                            <span className="font-semibold text-white">{s?.name ?? `Ghế ${seatIdx + 1}`}</span>
+                          <div key={seatIdx} className="flex items-center justify-between rounded-xl bg-then-2 px-3 py-2">
+                            <span className="font-bold text-vang">{['Nhất', 'Nhì', 'Ba', 'Bét'][place] ?? `Hạng ${place + 1}`}</span>
+                            <span className="font-semibold text-trung">{s?.name ?? `Ghế ${seatIdx + 1}`}</span>
                           </div>
                         );
                       })}
@@ -300,27 +317,35 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                           const r = await apiRoomStart(room.code, playerId);
                           if (r.ok && r.data) setRoom(r.data);
                         }}
-                        className="btn-primary min-h-[42px] w-full rounded-xl text-sm font-extrabold"
+                        className="btn-primary min-h-[46px] w-full rounded-xl text-[15px] font-bold"
                       >
                         Chơi ván tiếp theo
                       </button>
                     )}
                   </div>
                 ) : topPlay ? (
-                  <div className="space-y-2 text-center">
+                  <div className="space-y-2.5 text-center">
                     <div className="flex justify-center">
-                      {topPlay.combo.cards.map((c, idx) => (
-                        <div key={c} className="h-24 w-[68px] sm:h-28 sm:w-20" style={{ marginLeft: idx ? -22 : 0 }}>
-                          <CardFace card={c} fourColor={fourColor} />
-                        </div>
-                      ))}
+                      {topPlay.combo.cards.map((c, idx) => {
+                        const n = topPlay.combo.cards.length;
+                        const tilt = n > 1 ? ((idx - (n - 1) / 2) / Math.max(1, n - 1)) * 4 : -1.5;
+                        return (
+                          <div
+                            key={c}
+                            className="h-24 w-[68px] drop-shadow-[0_8px_14px_rgba(0,0,0,0.5)] sm:h-28 sm:w-20"
+                            style={{ marginLeft: idx ? -22 : 0, transform: `rotate(${tilt}deg)` }}
+                          >
+                            <CardFace card={c} fourColor={fourColor} />
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div className="inline-block rounded-full bg-black/60 px-3 py-1 text-xs font-bold text-amber-200">
+                    <div className="inline-block rounded-full border border-vang/25 bg-[#160f0c]/85 px-3.5 py-1 text-[13px] font-semibold text-trung">
                       {room.seats[topPlay.player]?.name} · {comboName(topPlay.combo)}
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-full bg-black/45 px-4 py-1.5 text-sm font-bold text-amber-200">
+                  <div className="rounded-full border border-line/12 bg-[#160f0c]/70 px-4 py-1.5 text-[14px] font-semibold text-trung">
                     {view ? `${room.seats[view.turn]?.name ?? 'Người chơi'} dẫn vòng mới` : 'Đang chia bài…'}
                   </div>
                 )}
@@ -328,9 +353,9 @@ export function TienLenOnlineTable({ code }: { code: string }) {
 
               {/* Bài trên tay của chính người chơi */}
               {view && room.status === 'playing' && (
-                <div className="rounded-2xl border border-amber-300/25 bg-black/40 p-3 space-y-2.5">
+                <div className="surface space-y-3 rounded-2xl p-3 sm:p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-amber-200">
+                    <div className="text-[13px] font-semibold text-vang">
                       {myTurn
                         ? view.requiredCard !== null
                           ? 'Lượt của bạn — ván đầu cần đánh có 3♠'
@@ -339,14 +364,14 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                       {selected.length > 0 && ` · Đang chọn ${parseCombo(selected) ? comboName(parseCombo(selected)!) : `${selected.length} lá`}`}
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => setSelected([])} disabled={selected.length === 0} className="btn-secondary min-h-[38px] rounded-xl px-3 text-xs font-bold">
+                      <button type="button" onClick={() => setSelected([])} disabled={selected.length === 0} className="btn-secondary min-h-[42px] rounded-xl px-3 text-[13px] font-semibold">
                         Chọn lại
                       </button>
                       <button
                         type="button"
                         disabled={!myTurn || !topPlay || busy}
                         onClick={() => void sendMove({ type: 'pass' })}
-                        className="btn-danger min-h-[38px] rounded-xl px-4 text-xs font-extrabold disabled:opacity-40"
+                        className="btn-danger min-h-[42px] rounded-xl px-4 text-[13px] font-bold disabled:opacity-40"
                       >
                         Bỏ lượt
                       </button>
@@ -354,7 +379,7 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                         type="button"
                         disabled={!myTurn || selected.length === 0 || busy}
                         onClick={() => void sendMove({ type: 'play', cards: sortCards(selected) })}
-                        className="btn-primary min-h-[38px] rounded-xl px-5 text-xs font-extrabold disabled:opacity-40"
+                        className="btn-primary min-h-[42px] rounded-xl px-5 font-display text-[15px] font-bold disabled:opacity-40"
                       >
                         Đánh
                       </button>
@@ -362,21 +387,26 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                   </div>
 
                   <div className="flex flex-wrap justify-center gap-1 pt-2">
-                    {view.hand.map((c) => {
+                    {view.hand.map((c, idx) => {
                       const isSel = selected.includes(c);
+                      const n = view.hand.length;
+                      const deg = n > 1 ? ((idx - (n - 1) / 2) / Math.max(1, (n - 1) / 2)) * Math.min(7, n * 0.65) : 0;
                       return (
                         <button
                           key={c}
                           type="button"
                           onClick={() => toggleCard(c)}
-                          className={`h-24 w-[66px] rounded-lg transition sm:h-28 sm:w-[76px] ${isSel ? '-translate-y-3 ring-2 ring-amber-300 shadow-xl' : 'hover:-translate-y-1'}`}
+                          style={{ transform: `rotate(${isSel ? deg * 0.25 : deg}deg)` }}
+                          className={`h-24 w-[66px] rounded-lg transition-transform duration-150 sm:h-28 sm:w-[76px] ${
+                            isSel ? '-translate-y-3 ring-2 ring-vang shadow-xl' : 'hover:-translate-y-1.5'
+                          }`}
                         >
                           <CardFace card={c} fourColor={fourColor} highlight={isSel} />
                         </button>
                       );
                     })}
                     {view.hand.length === 0 && (
-                      <div className="flex items-center gap-2 py-4 text-sm font-bold text-emerald-300">
+                      <div className="flex items-center gap-2 py-4 text-[14px] font-semibold text-ngoc-sang">
                         <div className="h-12 w-9"><CardBack /></div>
                         Bạn đã hết bài — chờ kết thúc ván!
                       </div>
@@ -387,13 +417,13 @@ export function TienLenOnlineTable({ code }: { code: string }) {
             </div>
 
             {/* Chat phòng */}
-            <aside className="flex h-[420px] flex-col rounded-2xl border border-white/15 bg-black/45 p-3 lg:h-auto">
-              <div className="mb-2 border-b border-white/10 pb-1.5 text-xs font-extrabold text-amber-300">Trò chuyện trong phòng</div>
-              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1 text-xs scroll-thin">
+            <aside className="surface flex h-[380px] min-w-0 flex-col rounded-2xl p-3 lg:h-auto">
+              <div className="mb-2 border-b border-line/10 pb-2 font-display text-[15px] font-bold text-trung">Trò chuyện trong phòng</div>
+              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1 text-[13px] scroll-thin">
                 {room.chat.map((m) => (
-                  <div key={m.id} className="rounded-lg bg-white/5 px-2.5 py-1.5">
-                    <span className="font-bold text-amber-200">{m.sender}: </span>
-                    <span className="text-slate-100">{m.text}</span>
+                  <div key={m.id} className="rounded-lg bg-then px-2.5 py-1.5">
+                    <span className="font-semibold text-vang">{m.sender}: </span>
+                    <span className="text-trung">{m.text}</span>
                   </div>
                 ))}
               </div>
@@ -404,9 +434,9 @@ export function TienLenOnlineTable({ code }: { code: string }) {
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder="Nhắn với bạn bè…"
                   maxLength={120}
-                  className="min-h-[38px] min-w-0 flex-1 rounded-xl border border-white/15 bg-black/50 px-2.5 text-xs text-white outline-none focus:border-amber-300"
+                  className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-line/12 bg-then px-3 text-[13px] text-trung outline-none focus:border-vang"
                 />
-                <button type="submit" className="btn-primary min-h-[38px] rounded-xl px-3 text-xs font-extrabold">
+                <button type="submit" className="btn-primary min-h-[42px] rounded-xl px-3.5 text-[13px] font-bold">
                   Gửi
                 </button>
               </form>
@@ -415,10 +445,10 @@ export function TienLenOnlineTable({ code }: { code: string }) {
         )}
       </div>
 
-      <footer className="shrink-0 py-1 text-center text-[10px] text-white/50">{DISCLAIMER}</footer>
+      <footer className="shrink-0 py-1.5 text-center text-[11px] text-tro">{DISCLAIMER}</footer>
 
       {toast && (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-full border border-amber-300/50 bg-slate-950/95 px-4 py-1.5 text-xs font-bold text-amber-200 shadow-2xl">
+        <div className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-full border border-vang/45 bg-[#160f0c]/95 px-4 py-1.5 text-[13px] font-semibold text-trung shadow-2xl">
           {toast}
         </div>
       )}

@@ -12,8 +12,11 @@ import { SessionSummary } from '../wallet/SessionSummary';
 import { WalletHistory } from '../wallet/WalletHistoryScreen';
 import { useWallet } from '../wallet/walletStore';
 import { PortraitHint } from './components/PortraitHint';
+import { useApplyPreferences } from './kit/preferences';
+import { Toaster } from './kit/Toast';
 import { DailyRewardsScreen } from './screens/DailyRewardsScreen';
 import { LeaderboardScreen } from './screens/LeaderboardScreen';
+import { NotFoundScreen } from './screens/NotFoundScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { StatsScreen } from './screens/StatsScreen';
@@ -27,18 +30,19 @@ const ReviewScreen = lazy(() => import('./screens/ReviewScreen').then((m) => ({ 
 
 function LoadingFallback() {
   return (
-    <div className="flex h-full items-center justify-center bg-[#06140e] text-sm font-semibold text-amber-200">
-      Đang tải nội dung…
+    <div className="flex h-full items-center justify-center bg-then text-[15px] text-tro" role="status">
+      Đang tải…
     </div>
   );
 }
 
-/** Bộ điều hướng toàn ứng dụng "Chơi đánh bài cùng Hữu Luân". */
+/** Bộ điều hướng toàn ứng dụng. */
 export function App() {
   const screen = useApp((s) => s.screen);
   const param = useApp((s) => s.param);
   const lastRecord = useWallet((w) => w.lastRecord);
   const dismiss = useWallet((w) => w.dismissSummary);
+  useApplyPreferences();
 
   return (
     <>
@@ -58,6 +62,7 @@ export function App() {
       {screen === 'profile' && <ProfileScreen />}
       {screen === 'leaderboard' && <LeaderboardScreen />}
       {screen === 'rewards' && <DailyRewardsScreen />}
+      {screen === 'notfound' && <NotFoundScreen />}
       {(screen === 'lessons' || screen === 'puzzles' || screen === 'review') && (
         <Suspense fallback={<LoadingFallback />}>
           {screen === 'lessons' && <LessonsScreen />}
@@ -68,6 +73,7 @@ export function App() {
       {(screen === 'tienlen' || screen === 'baccarat') && <PortraitHint />}
       {lastRecord && screen !== 'tienlen' && screen !== 'baccarat' && <SessionSummary record={lastRecord} onClose={dismiss} />}
       <AuthModal />
+      <Toaster />
     </>
   );
 }

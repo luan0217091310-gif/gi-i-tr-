@@ -20,7 +20,7 @@ export function BaccaratSetup({
 
   return (
     <BuyInDialog
-      title="Baccarat — mang vàng vào bàn"
+      title="Bàn học Baccarat"
       balance={balance}
       minimum={minimum}
       initial={Math.max(minimum, Math.min(balance, 200_000))}
@@ -28,7 +28,7 @@ export function BaccaratSetup({
       onConfirm={(amount) => onEnter(tableType, amount)}
       extra={
         <div>
-          <div className="mb-1 text-sm font-semibold text-slate-300">Loại bàn</div>
+          <div className="mb-2 text-sm font-semibold text-trung">Loại bàn</div>
           <Segmented
             value={tableType}
             onChange={setTableType}
@@ -37,7 +37,7 @@ export function BaccaratSetup({
               { value: 'noCommission', label: 'Không hoa hồng' },
             ]}
           />
-          <p className="mt-1.5 text-xs text-slate-300">
+          <p className="mt-2 text-[13px] leading-relaxed text-tro">
             {tableType === 'commission'
               ? 'Cửa Cái thắng trả 0,95:1 (trừ 5% hoa hồng). Cửa Con 1:1, Hòa 8:1.'
               : 'Cửa Cái thắng trả 1:1; riêng Cái thắng đúng 6 điểm trả 0,5:1.'}

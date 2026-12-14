@@ -1,66 +1,104 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveBetTicket } from '../../../server/db';
 import type { LiveBaccaratState } from '../../../server/liveTables';
 import { apiGetLiveBaccarat, apiPlaceLiveBet } from '../../api/client';
 import { playSfx } from '../../audio/sound';
 import { useAuth } from '../../auth/authStore';
-import { DAILY_BET_LIMIT, MAX_CHIPS_PER_ROUND, STANDARD_CHIPS } from '../../shared/vip';
+import { MAX_CHIPS_PER_ROUND } from '../../shared/vip';
 import { useApp } from '../../store/appStore';
 import { useSettings } from '../../store/settingsStore';
-import { CardBack } from '../../ui/components/Card';
-import { Confetti } from '../../ui/components/Confetti';
-import { DISCLAIMER, Dialog } from '../../ui/components/Dialog';
-import { formatGold, shortGold, signedGold } from '../../ui/format';
+import { Dialog, Segmented } from '../../ui/components/Dialog';
+import { formatGold, shortGold } from '../../ui/format';
+import { Gold, SubTabs } from '../../ui/kit/AppShell';
+import { useChipThrow } from '../../ui/kit/ChipThrow';
+import { type ChipPick, ChipRail, type ChipRefs, chipEl } from '../../ui/kit/ChipRail';
+import { Icon } from '../../ui/kit/Icon';
+import { CountdownRing, HonestTips, type LivePhase, PhaseBar, PhasePill, TableHeader, ResultSpotlight } from '../../ui/kit/TableChrome';
+import { toast } from '../../ui/kit/Toast';
 import { useWallet } from '../../wallet/walletStore';
-import { ALL_BETS, type BetType, type TableType } from '../engine/baccarat.config';
-import { handTotal } from '../engine/cards';
+import { ALL_BETS, BACCARAT_CONFIG, BET_LABELS, type BetType, type TableType, isMainBet, payoutLabel } from '../engine/baccarat.config';
+import { type BCard, cardPoint, handTotal } from '../engine/cards';
 import { type Bets, type Outcome, betOutcome, settleBets, totalStake, validateBets } from '../engine/payouts';
+import { BET_GUIDES } from '../explain/betInfo';
 import { explainCoup } from '../explain/explainCoup';
-import { BacCard } from './BacCard';
 import { BetBoard } from './BetBoard';
-import { Chip } from './Chip';
 import { RoadsFullModal, RoadsPanel } from './RoadsPanel';
 import { RulesModal } from './RulesModal';
+import { FlipCard, PeelCard } from './TableCard';
+
+type Key = 'P0' | 'B0' | 'P1' | 'B1' | 'P2' | 'B2';
+const ORDER: Key[] = ['P0', 'B0', 'P1', 'B1', 'P2', 'B2'];
+const FIRST_FOUR: Key[] = ['P0', 'B0', 'P1', 'B1'];
+/** Độ lệch khi đặt lá xuống, như tay người chia. */
+const TILT: Record<Key, number> = {
+  P0: -2.2,
+  P1: 1.6,
+  P2: -1,
+  B0: 1.8,
+  B1: -1.4,
+  B2: 1.2,
+};
+const PHASE_LABELS = {
+  betting: 'Đặt cửa',
+  action: 'Chia bài',
+  reveal: 'Mở bài',
+} as const;
+
+function cardOf(coup: { player: BCard[]; banker: BCard[] }, k: Key): BCard | undefined {
+  return (k[0] === 'P' ? coup.player : coup.banker)[Number(k[1])];
+}
 
 /**
- * Bàn Baccarat Live đồng bộ chung cầu 50 ván:
- * - 15s đặt cược (bài ẩn hoàn toàn) → 3s chia bài úp → 20s người chơi tự lật từng lá hoặc bấm "Lật hết";
- *   hết 20s tự động mở toàn bộ bài, cập nhật 5 bảng cầu & trả thưởng một lần duy nhất trên server.
+ * Bàn Baccarat chung cầu trên server: 15 giây đặt cửa → 3 giây chia 4 lá úp → 20 giây mở bài.
+ * Mở bài có hai chế độ: Tự động (lật lần lượt từng lá theo thứ tự chia) hoặc Tự nặn (kéo lưng bài).
+ * Lá thứ ba chỉ được chia ra sau khi 4 lá đầu đã mở, đúng trình tự bàn thật.
  */
 export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   const go = useApp((s) => s.go);
   const auth = useAuth();
-  const wallet = useWallet();
+  const walletBal = useWallet((w) => w.balance);
   const fourColor = useSettings((s) => s.fourColor);
+  const squeeze = useSettings((s) => s.bacSqueeze);
+  const setSettings = useSettings((s) => s.set);
 
   const [state, setState] = useState<(LiveBaccaratState & { myTickets: LiveBetTicket[] }) | null>(null);
-  const [chip, setChip] = useState<number>(10_000);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [chip, setChip] = useState<ChipPick>(10_000);
   const [draftBets, setDraftBets] = useState<Bets>({});
   const [undoStack, setUndoStack] = useState<{ bet: BetType; amount: number }[]>([]);
   const [chipClicks, setChipClicks] = useState(0);
-  const [guestConfirmed, setGuestConfirmed] = useState<{ roundId: string; bets: Bets } | null>(null);
-  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  const [guestConfirmed, setGuestConfirmed] = useState<{
+    roundId: string;
+    bets: Bets;
+  } | null>(null);
+  const [opened, setOpened] = useState<Set<Key>>(new Set());
   const [ask, setAsk] = useState<'B' | 'P' | null>(null);
   const [expandRoads, setExpandRoads] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [infoBet, setInfoBet] = useState<BetType | null>(null);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [betMsg, setBetMsg] = useState<string | null>(null);
+  const [side, setSide] = useState<'roads' | 'tips'>('roads');
+  const shoeRef = useRef<HTMLDivElement>(null);
+  const { throwChip, layer: chipLayer, delayMs: chipDelay } = useChipThrow();
+  const chipRefs: ChipRefs = useRef({});
+  const resultRound = useRef<string | null>(null);
+  /** Lá đã bay từ shoe ra rồi: đổi giữa lá lật/lá nặn không chia lại lần nữa. */
+  const dealtSeen = useRef(new Set<string>());
 
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(id);
-  }, [toast]);
-
-  // Đồng bộ bàn Live từ server mỗi 1 giây
+  // Đồng bộ bàn với server mỗi giây
   useEffect(() => {
     let alive = true;
     const poll = async () => {
       const r = await apiGetLiveBaccarat(tableId);
-      if (!alive || !r.ok || !r.data) return;
+      if (!alive) return;
+      if (!r.ok || !r.data) {
+        setLoadErr(r.error ?? 'Không kết nối được bàn. Đang thử lại…');
+        return;
+      }
+      setLoadErr(null);
       setState(r.data);
-      if (r.data.user) auth.applyUserSnapshot(r.data.user);
+      if (r.data.user) useAuth.getState().applyUserSnapshot(r.data.user);
     };
     void poll();
     const id = setInterval(() => void poll(), 1000);
@@ -70,103 +108,124 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     };
   }, [tableId]);
 
-  const roundId = state?.clock.roundId ?? '';
-  const phase = state?.clock.phase ?? 'betting';
-  const secLeft = state?.clock.phaseRemainingSec ?? 15;
+  const clock = state?.clock;
+  const roundId = clock?.roundId ?? '';
+  const phase: LivePhase = clock?.phase ?? 'betting';
+  const secLeft = clock?.phaseRemainingSec ?? 0;
+  const phaseTotal = clock ? (phase === 'betting' ? clock.bettingSec : phase === 'action' ? clock.actionSec : clock.revealSec) : 15;
   const tableType: TableType = state?.def.tableType ?? 'commission';
   const maxBet = state?.def.maxBet ?? 500_000;
-  const balance = auth.user ? auth.user.balance : wallet.balance;
+  const balance = auth.user ? auth.user.balance : walletBal;
   const coup = state?.currentCoup ?? null;
+  const hasCoup = !!coup;
 
-  // Reset bản nháp & trạng thái lật lá khi sang ván mới
+  // Sang ván mới: xoá nháp và trạng thái mở bài
   useEffect(() => {
     setDraftBets({});
     setUndoStack([]);
     setChipClicks(0);
-    setFlipped({});
+    setOpened(new Set());
+    setBetMsg(null);
   }, [roundId]);
 
-  // Khi vào pha reveal còn <= 1s cuối -> tự động mở toàn bộ bài nếu người chơi chưa mở
+  const exists = (k: Key) => !!coup && cardOf(coup, k) !== undefined;
+  const fourOpen = FIRST_FOUR.every((k) => opened.has(k));
+  // Lá đang nằm trên bàn: 4 lá đầu khi đã chia; lá 3 của Con sau khi 4 lá đầu mở; lá 3 của Cái sau đó.
+  const dealt: Key[] = !coup || phase === 'betting' ? [] : FIRST_FOUR.filter(exists);
+  if (coup && phase === 'reveal' && fourOpen) {
+    if (exists('P2')) dealt.push('P2');
+    if (exists('B2') && (!exists('P2') || opened.has('P2'))) dealt.push('B2');
+  }
+  const allKeys = ORDER.filter(exists);
+  const allOpen = phase === 'reveal' && allKeys.length > 0 && allKeys.every((k) => opened.has(k));
+
+  const openCard = (k: Key) => setOpened((prev) => (prev.has(k) ? prev : new Set([...prev, k])));
+  const openAll = () => setOpened(new Set(allKeys));
+
+  // Tự động: lật lá kế tiếp theo thứ tự chia; lá vừa được chia ra thì chờ nó bay tới rồi mới lật.
+  const dealtKey = dealt.join(',');
   useEffect(() => {
-    if (phase === 'reveal' && coup && secLeft <= 1) {
-      const all: Record<string, boolean> = {};
-      coup.player.forEach((_, i) => (all[`P${i}`] = true));
-      coup.banker.forEach((_, i) => (all[`B${i}`] = true));
-      setFlipped(all);
-    }
-  }, [phase, secLeft, coup]);
+    for (const k of dealt) dealtSeen.current.add(`${roundId}${k}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roundId, dealtKey]);
+  const shoeFor = (k: Key) => (dealtSeen.current.has(`${roundId}${k}`) ? undefined : shoeRef);
+  // Nhịp như người chia: lá đầu chờ bài bay tới; lá thứ tư (quyết định 2 lá đầu của Cái) và lá bốc thêm
+  // được giữ lâu hơn một chút; trước khi lật luôn nhấc nhẹ mép lá.
+  const [peekKey, setPeekKey] = useState<Key | null>(null);
+  useEffect(() => {
+    if (phase !== 'reveal' || !coup || squeeze) return;
+    const next = ORDER.find((k) => dealt.includes(k) && !opened.has(k));
+    if (!next) return;
+    const base: Record<Key, number> = {
+      P0: 900,
+      B0: 760,
+      P1: 820,
+      B1: 1050,
+      P2: 1500,
+      B2: 1500,
+    };
+    const wait = base[next] + Math.round(Math.random() * 140);
+    const lift = setTimeout(() => setPeekKey(next), wait - 340);
+    const t = setTimeout(() => {
+      playSfx('flip');
+      setPeekKey(null);
+      openCard(next);
+    }, wait);
+    return () => {
+      clearTimeout(lift);
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, hasCoup, squeeze, opened, dealtKey]);
 
-  const allRevealed = useMemo(() => {
-    if (!coup || phase !== 'reveal') return false;
-    return coup.player.every((_, i) => flipped[`P${i}`]) && coup.banker.every((_, i) => flipped[`B${i}`]);
-  }, [coup, phase, flipped]);
-
-  const flipAll = () => {
-    if (!coup || phase !== 'reveal') return;
-    playSfx('play');
-    const all: Record<string, boolean> = {};
-    coup.player.forEach((_, i) => (all[`P${i}`] = true));
-    coup.banker.forEach((_, i) => (all[`B${i}`] = true));
-    setFlipped(all);
-  };
-
-  const toggleCard = (key: string) => {
+  // Vào bàn giữa lúc mở bài đã lâu, hoặc còn 2 giây cuối: mở hết.
+  useEffect(() => {
     if (phase !== 'reveal' || !coup) return;
-    playSfx('deal');
-    setFlipped((prev) => ({ ...prev, [key]: true }));
-  };
+    if (secLeft <= 2 || (clock?.phaseElapsedSec ?? 0) >= 9) openAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, hasCoup, secLeft]);
+
+  // 3 giây cuối của pha đặt cược: tiếng tích nhẹ mỗi giây
+  useEffect(() => {
+    if (phase === 'betting' && secLeft > 0 && secLeft <= 3) playSfx('tick');
+  }, [phase, secLeft]);
 
   const serverTicket = useMemo(() => state?.myTickets.find((t) => t.roundId === roundId) ?? null, [state?.myTickets, roundId]);
-  const activeBets: Bets = serverTicket
-    ? (serverTicket.bets as Bets)
-    : guestConfirmed && guestConfirmed.roundId === roundId
-      ? guestConfirmed.bets
-      : draftBets;
-
+  const guestLocked = !!guestConfirmed && guestConfirmed.roundId === roundId;
+  const locked = !!serverTicket || guestLocked;
+  const activeBets: Bets = serverTicket ? (serverTicket.bets as Bets) : guestLocked ? guestConfirmed.bets : draftBets;
   const draftStake = totalStake(draftBets);
+  const lockedStake = totalStake(activeBets);
 
-  const placeDraft = (bet: BetType, amount = chip) => {
-    if (phase !== 'betting') {
-      setToast('Đã hết 15s đặt cược — vui lòng đợi ván mới!');
-      return;
-    }
-    if (serverTicket || (guestConfirmed && guestConfirmed.roundId === roundId)) {
-      setToast('Bạn đã chốt cược cho ván này rồi.');
-      return;
-    }
-    if (chipClicks >= MAX_CHIPS_PER_ROUND) {
-      setToast(`Tối đa ${MAX_CHIPS_PER_ROUND} lượt đặt chip mỗi ván.`);
-      return;
-    }
+  /** Tất tay: hết số vàng còn lại, nhưng không vượt hạn mức ván, hạn mức từng cửa. Làm tròn xuống nghìn. */
+  const allInFor = (bet: BetType): number => {
+    const L = BACCARAT_CONFIG.limits;
+    const staked = totalStake(draftBets);
+    const room = Math.min(balance - staked, maxBet - staked);
+    const spot = (isMainBet(bet) ? L.mainMax : L.sideMax) - (draftBets[bet] ?? 0);
+    return Math.max(0, Math.floor(Math.min(room, spot) / 1000) * 1000);
+  };
+
+  const placeDraft = (bet: BetType, el?: HTMLElement) => {
+    if (phase !== 'betting') return setBetMsg('Đã hết giờ đặt cửa. Chờ ván sau nhé.');
+    if (locked) return setBetMsg('Bạn đã chốt cược ván này.');
+    if (chipClicks >= MAX_CHIPS_PER_ROUND) return setBetMsg(`Mỗi ván đặt tối đa ${MAX_CHIPS_PER_ROUND} lần phỉnh.`);
+    const amount = chip === 'all' ? allInFor(bet) : chip;
+    if (amount <= 0) return setBetMsg('Cửa này đã đặt tới hạn mức, hoặc không còn vàng để đặt thêm.');
     const next: Bets = { ...draftBets, [bet]: (draftBets[bet] ?? 0) + amount };
-    if (totalStake(next) > maxBet) {
-      setToast(`Tổng cược bàn này tối đa ${formatGold(maxBet)} vàng.`);
-      return;
-    }
+    if (totalStake(next) > maxBet) return setBetMsg(`Bàn này cược tối đa ${formatGold(maxBet)} vàng mỗi ván.`);
     const err = validateBets(next, balance);
-    if (err) {
-      setToast(err);
-      return;
-    }
-    playSfx('chip');
+    if (err) return setBetMsg(err);
+    setBetMsg(null);
+    throwChip(chipEl(chipRefs, chip), el, amount);
     setDraftBets(next);
     setUndoStack((s) => [...s, { bet, amount }]);
     setChipClicks((c) => c + 1);
   };
 
-  const allIn = (bet: 'player' | 'banker') => {
-    const allowed = Math.min(balance - draftStake, maxBet - draftStake);
-    const rounded = Math.floor(allowed / 5_000) * 5_000;
-    if (rounded < 5_000) {
-      setToast('Không đủ số dư để tất tay.');
-      return;
-    }
-    placeDraft(bet, rounded);
-  };
-
   const undo = () => {
-    if (!undoStack.length) return;
     const last = undoStack[undoStack.length - 1];
+    if (!last) return;
     setUndoStack((s) => s.slice(0, -1));
     setChipClicks((c) => Math.max(0, c - 1));
     setDraftBets((prev) => {
@@ -178,279 +237,375 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     });
   };
 
+  const clear = () => {
+    setDraftBets({});
+    setUndoStack([]);
+    setChipClicks(0);
+  };
+
   const confirmBets = async () => {
     if (draftStake <= 0 || phase !== 'betting' || busy) return;
     if (!auth.user) {
       setGuestConfirmed({ roundId, bets: { ...draftBets } });
-      setToast(`Đã chốt cược chơi thử ${formatGold(draftStake)} vàng (đăng nhập để lưu vào ví server).`);
+      toast(`Đã chốt ${formatGold(draftStake)} vàng chơi thử`);
       return;
     }
     setBusy(true);
     try {
       const r = await apiPlaceLiveBet(tableId, roundId, draftBets as Record<string, number>);
       if (!r.ok || !r.data) {
-        setToast(r.error ?? 'Không chốt cược được.');
+        setBetMsg(r.error ?? 'Chưa chốt được cược. Thử lại trước khi hết giờ.');
         return;
       }
       auth.applyUserSnapshot(r.data.user);
       setDraftBets({});
       setUndoStack([]);
-      setToast(`Đã khoá cược ${formatGold(r.data.ticket.totalStake)} vàng trên server!`);
+      toast(`Đã chốt cược ${formatGold(r.data.ticket.totalStake)} vàng`);
     } finally {
       setBusy(false);
     }
   };
 
-  const settlement = useMemo(() => {
-    if (!allRevealed || !coup || totalStake(activeBets) <= 0) return null;
-    return settleBets(activeBets, coup, tableType);
-  }, [allRevealed, coup, activeBets, tableType]);
-
+  const settlement = useMemo(
+    () => (allOpen && coup && lockedStake > 0 ? settleBets(activeBets, coup, tableType) : null),
+    [allOpen, coup, activeBets, lockedStake, tableType],
+  );
   const outcomes = useMemo(() => {
-    if (!allRevealed || !coup) return null;
+    if (!allOpen || !coup) return null;
     const map: Partial<Record<BetType, Outcome>> = {};
     for (const b of ALL_BETS) map[b] = betOutcome(b, coup, tableType).outcome;
     return map;
-  }, [allRevealed, coup, tableType]);
+  }, [allOpen, coup, tableType]);
+  const explanation = useMemo(
+    () => (allOpen && coup ? explainCoup(coup, tableType, settlement ?? settleBets({}, coup, tableType)) : null),
+    [allOpen, coup, tableType, settlement],
+  );
 
-  const explanation = useMemo(() => {
-    if (!allRevealed || !coup) return null;
-    return explainCoup(coup, tableType, settlement ?? settleBets({}, coup, tableType));
-  }, [allRevealed, coup, tableType, settlement]);
+  // Âm thanh kết quả: một lần mỗi ván
+  useEffect(() => {
+    if (!allOpen || resultRound.current === roundId) return;
+    resultRound.current = roundId;
+    if (settlement && settlement.net > 0) playSfx('winSoft');
+    else if (settlement && settlement.net < 0) playSfx('loseSoft');
+  }, [allOpen, roundId, settlement]);
 
-  const pShownCards = coup ? coup.player.filter((_, i) => flipped[`P${i}`]) : [];
-  const bShownCards = coup ? coup.banker.filter((_, i) => flipped[`B${i}`]) : [];
+  const shown = (p: 'P' | 'B') => (coup ? (p === 'P' ? coup.player : coup.banker).filter((_, i) => opened.has(`${p}${i}` as Key)) : []);
+  const pShown = shown('P');
+  const bShown = shown('B');
+
+  const history = state?.history ?? [];
+  const counts = {
+    B: history.filter((h) => h.winner === 'B').length,
+    P: history.filter((h) => h.winner === 'P').length,
+    T: history.filter((h) => h.winner === 'T').length,
+  };
+  const streak = (() => {
+    const nonTie = history.filter((h) => h.winner !== 'T');
+    const last = nonTie[nonTie.length - 1];
+    if (!last) return null;
+    let n = 0;
+    for (let i = nonTie.length - 1; i >= 0 && nonTie[i].winner === last.winner; i--) n++;
+    return n >= 2 ? `${last.winner === 'B' ? 'Cái' : 'Con'} đang ra ${n} ván liền (không tính Hòa).` : null;
+  })();
+  const bankerEdge = tableType === 'noCommission' ? (BET_GUIDES.banker.refEdgeNoCommission ?? BET_GUIDES.banker.refEdge) : BET_GUIDES.banker.refEdge;
+
+  const renderSide = (p: 'P' | 'B') => {
+    const keys = ORDER.filter((k) => k[0] === p && dealt.includes(k));
+    const won = allOpen && coup?.winner === p;
+    const isP = p === 'P';
+    const shownCards = isP ? pShown : bShown;
+    const total = shownCards.length ? handTotal(shownCards) : null;
+    const pts = shownCards.map(cardPoint);
+    const sum = pts.reduce((x, y) => x + y, 0);
+    const drew = keys.includes(`${p}2` as Key);
+    const name = isP ? 'Con' : 'Cái';
+    return (
+      <div
+        className={`relative flex min-w-0 flex-col rounded-2xl border p-2.5 sm:p-4 ${isP ? 'border-[#5f86d6]/45 bg-[#1a2c57]/40' : 'border-[#d9624a]/45 bg-[#561810]/40'} ${won ? 'ben-thang' : ''}`}
+      >
+        <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
+          <div className="min-w-0">
+            <span className={`font-display text-[20px] font-bold leading-none sm:text-[22px] ${isP ? 'text-[#b9ccff]' : 'text-[#ffb9a8]'}`}>{name}</span>
+            <p className="mt-1 min-h-[20px] text-[13px] tabular text-trung/85 sm:text-[14px]" aria-live="polite">
+              {pts.length === 0 ? '' : pts.length === 1 ? `${pts[0]} điểm` : `${pts.join(' + ')} = ${sum}${sum >= 10 ? `, lấy ${sum % 10}` : ''}`}
+            </p>
+            {drew && <span className="mt-1 inline-block rounded-full bg-black/35 px-2 py-0.5 text-[12px] font-semibold text-[#f7d98e]">Bốc thêm 1 lá</span>}
+          </div>
+          <span
+            key={total ?? 'none'}
+            className={`grid h-11 min-w-11 shrink-0 place-items-center rounded-full px-1.5 font-display text-[24px] font-bold tabular text-white sm:h-14 sm:min-w-14 sm:px-2 sm:text-[30px] ${isP ? 'bg-cham' : 'bg-son'} ${total !== null ? 'diem-nay' : 'opacity-60'}`}
+            aria-label={`Điểm ${name}: ${total ?? 'chưa có'}`}
+          >
+            {total ?? '–'}
+          </span>
+        </div>
+        <div className="hang-bai">
+          {phase === 'betting' || !coup
+            ? [0, 1].map((i) => <div key={i} className="aspect-[5/7] h-full rounded-[8%] border-2 border-dashed border-line/15" />)
+            : keys.map((k) => {
+                const c = cardOf(coup, k);
+                if (c === undefined) return null;
+                const third = k[1] === '2';
+                const dealDelay = third ? 0 : FIRST_FOUR.indexOf(k) * 340;
+                const isOpen = opened.has(k);
+                const tilt = TILT[k];
+                if (squeeze && phase === 'reveal' && !isOpen)
+                  return (
+                    <PeelCard
+                      key={`${roundId}${k}`}
+                      card={c}
+                      sideways={third}
+                      fourColor={fourColor}
+                      shoe={shoeFor(k)}
+                      dealDelay={dealDelay}
+                      tilt={tilt}
+                      label={`Lá ${Number(k[1]) + 1} của ${name}`}
+                      onOpen={() => openCard(k)}
+                    />
+                  );
+                return (
+                  <FlipCard
+                    key={`${roundId}${k}`}
+                    card={c}
+                    open={isOpen}
+                    peek={peekKey === k}
+                    sideways={third}
+                    fourColor={fourColor}
+                    shoe={shoeFor(k)}
+                    dealDelay={dealDelay}
+                    tilt={tilt}
+                    highlight={won}
+                  />
+                );
+              })}
+        </div>
+      </div>
+    );
+  };
+
+  const statusLine = (() => {
+    if (!state) return loadErr ?? 'Đang vào bàn…';
+    if (phase === 'betting') return locked ? `Đã chốt ${formatGold(lockedStake)} vàng. Chờ chia bài.` : 'Chọn phỉnh, chạm vào cửa muốn đặt rồi bấm Chốt cược.';
+    if (phase === 'action') return 'Đang chia bài từ shoe…';
+    if (!fourOpen) return squeeze ? 'Kéo lưng từng lá để nặn. Mỗi bên 2 lá; lá thứ ba chỉ chia khi luật bắt bốc.' : 'Đang mở lần lượt từng lá…';
+    if (exists('P2') && !opened.has('P2')) return `Con ${handTotal(coup!.player.slice(0, 2))} điểm nên phải bốc thêm 1 lá.`;
+    if (exists('B2') && !opened.has('B2')) return `Cái ${handTotal(coup!.banker.slice(0, 2))} điểm, theo luật phải bốc thêm 1 lá.`;
+    if (!allOpen) return 'Đang mở…';
+    return explanation?.headline ?? '';
+  })();
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#3c0f19_0%,#0b0507_80%)] text-white">
-      {settlement && settlement.net > 0 && <Confetti count={24} />}
-
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-300/20 bg-black/50 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => go('baccarat-rooms')} className="btn-secondary min-h-[38px] rounded-lg px-3 text-xs font-bold">
-            ← Chọn bàn
+    <div className="giu-toi flex h-full flex-col bg-[radial-gradient(ellipse_at_50%_0%,#2d1712_0%,#140d0b_70%)] text-trung">
+      <TableHeader
+        onBack={() => go('baccarat-rooms')}
+        backLabel="Chọn bàn"
+        title={state?.def.name ?? 'Baccarat'}
+        meta={clock ? `Ván ${clock.roundInShoe}/${clock.roundsPerShoe}${tableType === 'noCommission' ? ', không hoa hồng' : ', có hoa hồng'}` : undefined}
+        phase={state ? <PhasePill phase={phase} sec={secLeft} labels={PHASE_LABELS} /> : null}
+        gain={allOpen && settlement && settlement.net > 0 ? { key: roundId, net: settlement.net } : null}
+        settings={
+          <Segmented
+            label="Cách mở bài"
+            value={squeeze ? 'nan' : 'auto'}
+            onChange={(v) => setSettings({ bacSqueeze: v === 'nan' })}
+            options={[
+              { value: 'auto', label: 'Tự động mở' },
+              { value: 'nan', label: 'Tự nặn' },
+            ]}
+          />
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowRules(true)}
+            className="btn-ghost h-10 w-10 shrink-0 rounded-full text-tro hover:text-trung sm:h-11 sm:w-11"
+            aria-label="Luật chơi"
+          >
+            <Icon name="help" />
           </button>
-          <div className="leading-tight">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-extrabold text-amber-300 sm:text-base">{state?.def.name ?? 'Baccarat Live'}</span>
-              {state && (
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-emerald-200">
-                  Ván {state.clock.roundInShoe}/{state.clock.roundsPerShoe} · Cầu #{state.clock.shoeIndex}
-                </span>
-              )}
-              <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
-                  phase === 'betting' ? 'bg-emerald-500/30 text-emerald-200' : phase === 'action' ? 'bg-amber-500/30 text-amber-200' : 'bg-sky-500/30 text-sky-200'
-                }`}
-              >
-                {phase === 'betting' ? `Nhận cược ${secLeft}s` : phase === 'action' ? `Đang chia ${secLeft}s` : `Tự mở bài ${secLeft}s`}
-              </span>
-            </div>
-            <div className="text-[10px] text-white/60">
-              {auth.user ? `Cược hôm nay: ${formatGold(auth.user.dailyBetUsed)} / ${formatGold(DAILY_BET_LIMIT)}` : 'Chế độ Khách chơi thử · Đăng nhập để lưu sổ giao dịch'}
-            </div>
-          </div>
-        </div>
+        }
+      />
+      <PhaseBar phase={phase} sec={secLeft} total={phaseTotal} />
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="rounded-full border border-amber-300/40 bg-black/55 px-3 py-1 font-bold">
-            Ví: <b className="text-amber-300">{formatGold(balance)}</b>
-          </span>
-          {!auth.user && (
-            <button type="button" onClick={() => auth.openAuth('login')} className="btn-primary min-h-[36px] rounded-lg px-3 text-xs font-extrabold">
-              Đăng nhập
-            </button>
-          )}
-          <button type="button" onClick={() => setShowRules(true)} className="btn-secondary min-h-[36px] rounded-lg px-3 font-bold">
-            ? Luật
-          </button>
-        </div>
-      </header>
-
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 scroll-thin">
-        <div className="mx-auto grid max-w-6xl gap-3 lg:grid-cols-[1fr_300px]">
-          <div className="space-y-2.5">
-            {/* Khu chia & tự lật từng lá bài (20s) */}
-            <div className="felt wood-rim rounded-3xl p-3">
-              <div className="grid grid-cols-2 gap-3">
-                {/* Cửa CON */}
-                <div className={`rounded-2xl border-2 border-blue-400/70 bg-blue-950/35 p-2.5 ${allRevealed && coup?.winner === 'P' ? 'ring-4 ring-blue-300/80' : ''}`}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-blue-200">CON (Player)</span>
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-blue-600 px-2 text-base font-black text-white">
-                      {pShownCards.length ? handTotal(pShownCards) : '–'}
-                    </span>
-                  </div>
-                  <div className="flex h-24 items-center justify-center gap-2 sm:h-28">
-                    {phase === 'betting' ? (
-                      <div className="text-center text-xs text-blue-100/75">Đặt cược còn {secLeft}s…</div>
-                    ) : coup ? (
-                      coup.player.map((c, i) => {
-                        const key = `P${i}`;
-                        const isOpen = !!flipped[key];
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleCard(key)}
-                            disabled={phase !== 'reveal' || isOpen}
-                            className={`h-full transition ${i === 2 ? 'ml-2 h-[78%]' : ''} ${phase === 'reveal' && !isOpen ? 'cursor-pointer hover:-translate-y-1 ring-2 ring-amber-300/70 rounded-lg' : ''}`}
-                            title={isOpen ? undefined : 'Chạm để tự lật lá bài này'}
-                          >
-                            {isOpen ? <BacCard card={c} sideways={i === 2} instant fourColor={fourColor} /> : <div className="aspect-[5/7] h-full"><CardBack /></div>}
-                          </button>
-                        );
-                      })
-                    ) : null}
-                  </div>
+      <div className="min-h-0 flex-1 overflow-y-auto scroll-thin">
+        <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-3 sm:space-y-4">
+            {/* Khay chia bài */}
+            <section className="tray khay-van relative p-2.5 sm:p-4" aria-label="Khu chia bài">
+              <div className="mb-2.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:mb-3 sm:gap-3">
+                <div className="min-w-0">
+                  <Segmented
+                    label="Cách mở bài"
+                    value={squeeze ? 'nan' : 'auto'}
+                    onChange={(v) => setSettings({ bacSqueeze: v === 'nan' })}
+                    options={[
+                      { value: 'auto', label: 'Tự động mở', short: 'Tự mở' },
+                      { value: 'nan', label: 'Tự nặn' },
+                    ]}
+                  />
                 </div>
-
-                {/* Cửa CÁI */}
-                <div className={`rounded-2xl border-2 border-red-400/70 bg-red-950/35 p-2.5 ${allRevealed && coup?.winner === 'B' ? 'ring-4 ring-red-300/80' : ''}`}>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm font-extrabold text-red-200">CÁI (Banker)</span>
-                    <span className="grid h-8 min-w-8 place-items-center rounded-full bg-red-600 px-2 text-base font-black text-white">
-                      {bShownCards.length ? handTotal(bShownCards) : '–'}
-                    </span>
-                  </div>
-                  <div className="flex h-24 items-center justify-center gap-2 sm:h-28">
-                    {phase === 'betting' ? (
-                      <div className="text-center text-xs text-red-100/75">Bài sẽ chia sau {secLeft}s…</div>
-                    ) : coup ? (
-                      coup.banker.map((c, i) => {
-                        const key = `B${i}`;
-                        const isOpen = !!flipped[key];
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => toggleCard(key)}
-                            disabled={phase !== 'reveal' || isOpen}
-                            className={`h-full transition ${i === 2 ? 'ml-2 h-[78%]' : ''} ${phase === 'reveal' && !isOpen ? 'cursor-pointer hover:-translate-y-1 ring-2 ring-amber-300/70 rounded-lg' : ''}`}
-                            title={isOpen ? undefined : 'Chạm để tự lật lá bài này'}
-                          >
-                            {isOpen ? <BacCard card={c} sideways={i === 2} instant fourColor={fourColor} /> : <div className="aspect-[5/7] h-full"><CardBack /></div>}
-                          </button>
-                        );
-                      })
-                    ) : null}
-                  </div>
+                {state ? <CountdownRing phase={phase} sec={secLeft} total={phaseTotal} labels={PHASE_LABELS} /> : <span />}
+                {/* Hộp bài (shoe): nơi lá bài bay ra */}
+                <div ref={shoeRef} className="relative h-9 w-12 shrink-0 justify-self-end sm:h-12 sm:w-16" aria-hidden="true">
+                  <div className="absolute inset-0 rounded-md border border-[#e0b257]/50 bg-[linear-gradient(160deg,#3a2820,#1c1411)] shadow-[0_6px_12px_rgba(0,0,0,0.45)]" />
+                  <div className="absolute -top-1.5 left-3 h-8 w-10 -rotate-6 rounded-sm border border-white/40 bg-[repeating-linear-gradient(45deg,#7a2418_0_4px,#5b1a12_4px_8px)]" />
                 </div>
               </div>
 
-              {/* Thanh hướng dẫn mở bài / kết quả */}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                {phase === 'reveal' && !allRevealed ? (
-                  <>
-                    <span className="font-semibold text-amber-200">Chạm từng lá bài úp để tự lật — tự mở toàn bộ sau {secLeft}s</span>
-                    <button type="button" onClick={flipAll} className="btn-primary min-h-[34px] rounded-full px-4 text-xs font-extrabold">
-                      Lật hết ngay
-                    </button>
-                  </>
-                ) : explanation ? (
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl bg-black/45 px-3 py-1.5">
-                    <span className="font-bold text-amber-200">{explanation.shortLine}</span>
-                    {settlement && (
-                      <span className={`font-black ${settlement.net >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>
-                        Phiếu cược: {signedGold(settlement.net)} vàng
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-emerald-100/80">
-                    {phase === 'betting' ? 'Chọn chip bên dưới, bấm vào cửa cược rồi bấm “Chốt cược” trước khi hết 15 giây.' : 'Đang chia bài từ shoe đồng bộ…'}
+              <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                {renderSide('P')}
+                {renderSide('B')}
+              </div>
+
+              <div className="relative mt-2.5 flex min-h-[48px] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-black/30 px-3 py-2 sm:mt-3 sm:px-4 sm:py-2.5">
+                <p className="min-w-0 flex-1 text-[14px] font-medium text-trung sm:text-[15px]" role="status" aria-live="polite">
+                  {statusLine}
+                </p>
+                {phase === 'reveal' && !allOpen && (
+                  <button type="button" onClick={openAll} className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold">
+                    Mở hết
+                  </button>
+                )}
+                {allOpen && settlement && (
+                  <span className="flex items-center gap-2 text-[15px]">
+                    <span className="text-tro">Ván này</span>
+                    <Gold value={settlement.net} signed />
                   </span>
                 )}
               </div>
-            </div>
+            </section>
 
-            {/* Bàn đặt cược 12 cửa */}
-            <div className="h-[250px] sm:h-[270px]">
+            {/* Bàn đặt cửa */}
+            <section aria-label="Bàn đặt cửa" className="ban-cuoc-bac">
               <BetBoard
                 bets={activeBets}
                 outcomes={outcomes}
                 table={tableType}
-                disabled={phase !== 'betting'}
-                onPlace={(b) => placeDraft(b)}
-                onInfo={(b) => setInfoBet(b)}
+                disabled={phase !== 'betting' || locked}
+                onPlace={placeDraft}
+                onInfo={setInfoBet}
+                chipDelay={chipDelay}
               />
-            </div>
+            </section>
           </div>
 
-          {/* Thanh bên: 5 bảng cầu chung của bàn Live */}
-          <aside className="rounded-2xl border border-amber-300/25 bg-black/45 p-2.5">
-            <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-amber-300">
-              <span>5 Bảng cầu chung (50 ván)</span>
-              <span className="text-[10px] text-slate-300">{state?.playersOnline ?? 0} người xem</span>
-            </div>
-            <div className="h-[460px]">
-              <RoadsPanel results={state?.history ?? []} ask={ask} onAsk={setAsk} onExpand={() => setExpandRoads(true)} />
-            </div>
+          {/* Bảng cầu & gợi ý */}
+          <aside className="surface h-fit min-w-0 p-4" aria-label="Bảng cầu và gợi ý">
+            <SubTabs
+              value={side}
+              onChange={setSide}
+              items={[
+                { value: 'roads', label: 'Bảng cầu' },
+                { value: 'tips', label: 'Gợi ý' },
+              ]}
+            />
+            {side === 'roads' ? (
+              <RoadsPanel results={history} ask={ask} onAsk={setAsk} onExpand={() => setExpandRoads(true)} />
+            ) : (
+              <HonestTips
+                facts={[
+                  { label: 'Cái', value: counts.B },
+                  { label: 'Con', value: counts.P },
+                  { label: 'Hòa', value: counts.T },
+                ]}
+                streak={streak}
+                edges={[
+                  {
+                    label: 'Cái',
+                    edge: bankerEdge,
+                    best: bankerEdge <= BET_GUIDES.player.refEdge,
+                  },
+                  {
+                    label: 'Con',
+                    edge: BET_GUIDES.player.refEdge,
+                    best: BET_GUIDES.player.refEdge < bankerEdge,
+                  },
+                  { label: 'Hòa', edge: BET_GUIDES.tie.refEdge },
+                  { label: 'Cửa phụ (đôi, Long Bảo…)', edge: 0.1036 },
+                ]}
+                note="Định trước số vàng mang vào bàn và dừng khi hết. Chơi cho vui sau giờ học, đừng cố gỡ."
+              />
+            )}
           </aside>
         </div>
       </div>
 
-      {/* Khay chip đáy: 5K, 10K, 20K, 50K, 100K, 200K, 500K + Tất tay Con/Cái + Chốt cược */}
-      <footer className="shrink-0 border-t border-amber-300/20 bg-black/60 px-3 py-2">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 scroll-thin" role="radiogroup" aria-label="Chọn chip Baccarat">
-            {STANDARD_CHIPS.map((c) => {
-              const disabledChip = c > balance;
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={chip === c}
-                  aria-label={`Chip ${formatGold(c)}`}
-                  disabled={disabledChip}
-                  onClick={() => setChip(c)}
-                  className={`h-11 w-11 shrink-0 rounded-full transition sm:h-12 sm:w-12 ${
-                    disabledChip ? 'cursor-not-allowed opacity-30 grayscale' : chip === c ? '-translate-y-1 scale-105' : 'opacity-90 hover:opacity-100'
-                  }`}
-                >
-                  <Chip value={c} selected={chip === c && !disabledChip} />
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" disabled={phase !== 'betting' || !!serverTicket} onClick={() => allIn('player')} className="btn-secondary min-h-[40px] rounded-xl px-2.5 text-xs font-bold">
-              Tất tay CON
-            </button>
-            <button type="button" disabled={phase !== 'betting' || !!serverTicket} onClick={() => allIn('banker')} className="btn-secondary min-h-[40px] rounded-xl px-2.5 text-xs font-bold">
-              Tất tay CÁI
-            </button>
-            <button type="button" disabled={draftStake === 0 || phase !== 'betting'} onClick={undo} className="btn-secondary min-h-[40px] rounded-xl px-2.5 text-xs font-bold">
-              ↶ Hoàn tác
+      {/* Khay phỉnh */}
+      <footer className="z-10 shrink-0 border-t border-line/[0.08] bg-[#160f0c]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pb-2 sm:px-4">
+          <ChipRail
+            value={chip}
+            onChange={setChip}
+            balance={balance}
+            refs={chipRefs}
+            allInHint={`Tối đa ${shortGold(maxBet)} mỗi ván; cửa chính tối đa ${shortGold(BACCARAT_CONFIG.limits.mainMax)}, cửa phụ ${shortGold(BACCARAT_CONFIG.limits.sideMax)}.`}
+          />
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              disabled={!undoStack.length || phase !== 'betting'}
+              onClick={undo}
+              className="btn-ghost min-h-[48px] rounded-xl px-3 font-semibold"
+              aria-label="Hoàn tác phỉnh vừa đặt"
+            >
+              <Icon name="undo" size={18} />
+              <span className="hidden sm:inline">Hoàn tác</span>
             </button>
             <button
               type="button"
-              disabled={draftStake === 0 || phase !== 'betting' || busy}
-              onClick={() => void confirmBets()}
-              className="btn-primary min-h-[40px] rounded-xl px-4 text-sm font-extrabold"
+              disabled={!draftStake || phase !== 'betting'}
+              onClick={clear}
+              className="btn-ghost min-h-[48px] rounded-xl px-3 font-semibold"
             >
-              {busy ? 'Đang khoá…' : `Chốt cược (${shortGold(draftStake)})`}
+              Xoá
+            </button>
+            <button
+              type="button"
+              disabled={draftStake === 0 || phase !== 'betting' || busy || locked}
+              onClick={() => void confirmBets()}
+              className="btn-primary min-h-[50px] rounded-xl px-5 text-[16px] font-bold"
+            >
+              {busy ? 'Đang chốt…' : locked ? `Đã chốt ${shortGold(lockedStake)}` : draftStake ? `Chốt cược ${shortGold(draftStake)}` : 'Chốt cược'}
             </button>
           </div>
+          {(betMsg || !auth.user) && (
+            <p className={`w-full pb-1 text-[12px] sm:text-[13px] ${betMsg ? 'font-medium text-son-sang' : 'text-tro'}`} role={betMsg ? 'alert' : undefined}>
+              {betMsg ?? 'Bạn đang chơi thử: cược không trừ ví. Đăng nhập để chơi bằng ví của mình.'}
+            </p>
+          )}
         </div>
-        <div className="mt-1 text-center text-[10px] text-white/50">{DISCLAIMER}</div>
       </footer>
 
-      {toast && (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-full border border-amber-300/50 bg-slate-950/95 px-4 py-1.5 text-xs font-bold text-amber-200 shadow-2xl">
-          {toast}
-        </div>
+      {expandRoads && <RoadsFullModal results={history} ask={ask} onAsk={setAsk} onClose={() => setExpandRoads(false)} />}
+      {chipLayer}
+      {allOpen && coup && (
+        <ResultSpotlight
+          key={roundId}
+          title={coup.winner === 'P' ? 'Con thắng' : coup.winner === 'B' ? 'Cái thắng' : 'Hòa'}
+          detail={`Con ${coup.playerTotal}, Cái ${coup.bankerTotal}${coup.natural ? ', bài tự nhiên' : ''}`}
+          tone={coup.winner === 'P' ? 'cham' : coup.winner === 'B' ? 'son' : 'ngoc'}
+          net={settlement ? settlement.net : null}
+        />
       )}
-
-      {expandRoads && <RoadsFullModal results={state?.history ?? []} ask={ask} onAsk={setAsk} onClose={() => setExpandRoads(false)} />}
       {showRules && <RulesModal tableType={tableType} onClose={() => setShowRules(false)} />}
       {infoBet && (
-        <Dialog title="Thông tin cửa cược" onClose={() => setInfoBet(null)}>
-          <p className="text-sm text-slate-200">
-            Mở cửa sổ <b>? Luật</b> để xem đầy đủ tỉ lệ trả thưởng, ma trận rút lá thứ ba và lợi thế nhà cái cho từng cửa.
-          </p>
+        <Dialog title={`Cửa ${BET_LABELS[infoBet]}`} onClose={() => setInfoBet(null)}>
+          <div className="space-y-3 text-[15px] leading-relaxed">
+            <p>{BET_GUIDES[infoBet].condition}</p>
+            <p className="text-tro">
+              Trả <b className="text-trung">{payoutLabel(infoBet, tableType)}</b>. {BET_GUIDES[infoBet].note}
+            </p>
+            <button
+              type="button"
+              className="btn-secondary min-h-[48px] w-full rounded-xl font-semibold"
+              onClick={() => {
+                setInfoBet(null);
+                setShowRules(true);
+              }}
+            >
+              Xem luật đầy đủ
+            </button>
+          </div>
         </Dialog>
       )}
     </div>

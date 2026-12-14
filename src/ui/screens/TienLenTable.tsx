@@ -23,6 +23,10 @@ import { Seat } from '../components/Seat';
 import { TienLenRulesModal } from '../components/TienLenRulesModal';
 import { TienLenSettingsControls } from '../components/TienLenSettingsControls';
 import { formatGold, shortGold } from '../format';
+import { Gold } from '../kit/AppShell';
+import { Icon } from '../kit/Icon';
+import { ResultSpotlight } from '../kit/TableChrome';
+import { useSecondsLeft } from '../components/Seat';
 
 const SEAT_STYLE: Record<SeatPos, React.CSSProperties> = {
   top: { left: '50%', top: '12.5cqh', transform: 'translateX(-50%)' },
@@ -39,6 +43,34 @@ const SEAT_CENTER: Record<SeatPos, { x: string; y: string }> = {
 };
 
 const EMOJIS = ['🌹', '❤️', '🍅', '👏', '🔥'];
+
+/** Bảng báo lượt: đang tới ai, còn bao nhiêu giây, hết giờ thì sao. */
+function TurnBanner({ name, isMe, deadline, total, leading }: { name: string; isMe: boolean; deadline: number | null; total: number; leading: boolean }) {
+  const sec = useSecondsLeft(deadline);
+  const frac = Math.min(1, sec / total);
+  const urgent = sec <= 5;
+  const color = frac > 0.5 ? '#7cc7a8' : frac > 0.25 ? '#e9bf63' : '#e2553a';
+  return (
+    <div className="pointer-events-none absolute left-[15cqw] top-[14.5cqh] z-30 w-[24cqw] min-w-[180px] rounded-[2cqh] bg-black/70 px-[1.4cqw] py-[1.1cqh] shadow-lg ring-1 ring-[#fde7a6]/35">
+      <div className="flex items-end justify-between gap-[1cqw]">
+        <div className="min-w-0">
+          <div className="text-[1.9cqh] text-[#cbbfb2]">Đang tới lượt</div>
+          <div className="truncate font-display text-[3.4cqh] font-bold leading-[1.1] text-[#fff3cf]">{isMe ? 'Bạn' : name}</div>
+        </div>
+        <div className={`shrink-0 font-display text-[5cqh] font-bold leading-none tabular ${urgent ? 'dong-ho-gap' : ''}`} style={{ color }} role="timer" aria-label={`Còn ${Math.ceil(sec)} giây`}>
+          {Math.ceil(sec)}
+          <span className="ml-[0.3cqw] text-[2cqh] font-semibold text-[#cbbfb2]">giây</span>
+        </div>
+      </div>
+      <div className="mt-[0.8cqh] h-[0.9cqh] overflow-hidden rounded-full bg-white/10">
+        <div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: color, transition: 'width 200ms linear' }} />
+      </div>
+      <div className="mt-[0.6cqh] text-[1.8cqh] leading-snug text-[#cbbfb2]">
+        {isMe ? (leading ? 'Bạn đi đầu vòng: hết giờ tự đánh lá nhỏ nhất.' : 'Hết giờ sẽ tự bỏ lượt.') : 'Hết giờ cũng tự bỏ lượt.'}
+      </div>
+    </div>
+  );
+}
 
 export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAddGold: () => void }) {
   const st = useTienLen();
@@ -77,7 +109,7 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
 
   // Tiếng tick cảnh báo khi sắp hết giờ (≤ 4 giây)
   useEffect(() => {
-    if (!game || game.phase !== 'playing' || game.turn !== 0 || !st.deadline || settings.turnSeconds <= 0) {
+    if (!game || game.phase !== 'playing' || game.turn !== 0 || !st.deadline) {
       lastTickSec.current = -1;
       return;
     }
@@ -100,11 +132,14 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
   const noBeat = useMemo(() => (game && top ? legalPlays(game.hands[0], top.combo, null).length === 0 : false), [game, top]);
   const selCombo = parseCombo(st.selected);
 
-  if (!config) return null;
-
-  const isPractice = config.mode === 'practice';
+  const isPractice = config?.mode === 'practice';
   const shake = st.effect?.kind === 'chop' && !settings.reducedMotion;
   const showWinConfetti = (st.effect?.kind === 'win' || (st.showResult && game?.result?.ranking[0] === 0)) && !settings.reducedMotion;
+  useEffect(() => {
+    if (st.effect?.kind !== 'chop') return;
+    const id = setTimeout(() => useTienLen.setState({ effect: null }), 1900);
+    return () => clearTimeout(id);
+  }, [st.effect]);
   const warnAlert = useMemo(() => {
     if (!isPractice || !myTurn || !game) return null;
     return getAlerts(toPlayerView(game, 0), names).find((a) => a.severity === 'warn') ?? null;
@@ -114,6 +149,8 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
     if (!isPractice || !game || game.phase !== 'playing' || !game.hands[0].length) return null;
     return analyzeHand(game.hands[0]);
   }, [isPractice, game]);
+
+  if (!config) return null;
 
   const requestHint = async () => {
     if (!game || game.phase !== 'playing' || game.turn !== 0 || hintLoading) return;
@@ -139,100 +176,108 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
   };
 
   return (
-    <div className="frame select-none bg-[radial-gradient(ellipse_at_center,#2a1a10_0%,#120a05_100%)]">
+    <div className="frame giu-toi select-none bg-[radial-gradient(ellipse_at_50%_0%,#2d1712_0%,#140d0b_75%)] text-trung">
       <motion.div
         animate={shake ? { x: [0, -7, 7, -5, 5, 0], y: [0, 3, -3, 2, 0] } : { x: 0, y: 0 }}
-        transition={{ duration: 0.35 }}
+        transition={{ duration: 0.28 }}
         className="relative h-full w-full"
       >
-      {/* Bàn nỉ + viền gỗ */}
-      <div className="felt felt-noise wood-rim absolute inset-x-[5cqw] bottom-[3cqh] top-[13cqh] rounded-[28cqh]" />
+      {/* Mặt bàn Sơn mài viền vàng */}
+      <div className="tray khay-van absolute inset-x-[4.5cqw] bottom-[3cqh] top-[13cqh] rounded-[26cqh] border-2 border-[#e0b257]/35 shadow-[inset_0_0_80px_rgba(0,0,0,0.55),0_20px_50px_rgba(0,0,0,0.65)]" />
 
-      {/* Thanh trên */}
-      <div className="absolute inset-x-0 top-0 z-30 flex h-[12cqh] items-center justify-between bg-black/30 px-[1.2cqw]">
+      {/* Thanh trên — đồng bộ hệ Sơn mài */}
+      <div className="vt-dau-trang absolute inset-x-0 top-0 z-30 flex h-[11.5cqh] min-h-[46px] items-center justify-between border-b border-line/[0.08] bg-[#160f0c]/95 px-[1.2cqw] backdrop-blur-md">
         <div className="flex min-w-0 items-center gap-[0.8cqw]">
-          <button type="button" onClick={onLeave} className="btn-secondary h-[9cqh] min-h-[34px] shrink-0 rounded-lg px-[1.2cqw] text-[2.2cqh] font-bold">
-            ← Rời bàn
+          <button type="button" onClick={onLeave} className="btn-ghost h-[8.5cqh] min-h-[38px] shrink-0 rounded-lg px-[1cqw] text-[2.2cqh] font-semibold text-tro hover:text-trung">
+            <Icon name="back" size={18} />
+            <span className="hidden sm:inline">Rời bàn</span>
           </button>
           <div className="min-w-0 leading-tight">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[2.5cqh] font-bold text-amber-200 text-shadow">Tiến Lên Miền Nam</span>
-              <span className="hidden rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[1.7cqh] font-bold text-emerald-200 sm:inline-block">
+              <span className="truncate font-display text-[2.7cqh] font-bold text-trung">Tiến Lên Miền Nam</span>
+              <span className="hidden rounded-full border border-vang/30 bg-vang/15 px-2 py-0.5 text-[1.6cqh] font-semibold text-vang sm:inline-block">
                 {isPractice ? 'Luyện tập HLV' : 'Chơi nhanh'}
               </span>
             </div>
-            <div className="truncate text-[1.7cqh] text-white/60">Trò chơi giải trí – vàng ảo không có giá trị quy đổi.</div>
+            <div className="truncate text-[1.6cqh] text-tro">Trò chơi giải trí – vàng ảo không có giá trị quy đổi.</div>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-[0.7cqw] text-[2.1cqh]">
-          <span className="hidden rounded-full bg-black/50 px-[1cqw] py-[0.4cqh] sm:inline-block">
-            Cược <b className="text-amber-300">{formatGold(config.bet)}</b>
+        <div className="flex shrink-0 items-center gap-[0.65cqw] text-[2.1cqh]">
+          <span className="hidden rounded-full border border-line/10 bg-then-2 px-[1cqw] py-[0.35cqh] text-tro sm:inline-block">
+            Cược <b className="tabular text-trung">{formatGold(config.bet)}</b>
           </span>
-          <span className="rounded-full bg-black/50 px-[1cqw] py-[0.4cqh]">
-            Vàng <b className="text-amber-300">{formatGold(seats[0]?.gold ?? 0)}</b>
+          <span className="flex items-center rounded-full border border-vang/25 bg-then-2 px-[0.9cqw] py-[0.3cqh]">
+            <Gold value={seats[0]?.gold ?? 0} size="sm" />
           </span>
           <button
             type="button"
             onClick={onAddGold}
             disabled={!!game && game.phase === 'playing'}
             title={game && game.phase === 'playing' ? 'Chỉ thêm vàng được giữa hai ván' : 'Chuyển vàng từ ví vào bàn'}
-            className="btn-secondary h-[9cqh] min-h-[34px] rounded-lg px-[1cqw] text-[2.1cqh] font-bold"
+            className="btn-secondary h-[8.5cqh] min-h-[36px] rounded-lg px-[1cqw] text-[2cqh] font-semibold"
           >
             + Thêm vàng
           </button>
           <button
             type="button"
-            onClick={() => settings.set({ music: !settings.music })}
-            className={`btn-secondary grid h-[9cqh] min-h-[34px] w-[9cqh] min-w-[34px] place-items-center rounded-lg text-[2.4cqh] ${settings.music ? 'ring-1 ring-amber-300' : 'opacity-65'}`}
-            aria-label={settings.music ? 'Tắt nhạc nền' : 'Bật nhạc nền'}
-            title="Nhạc nền"
-          >
-            🎵
-          </button>
-          <button
-            type="button"
             onClick={() => settings.set({ sound: !settings.sound })}
-            className="btn-secondary grid h-[9cqh] min-h-[34px] w-[9cqh] min-w-[34px] place-items-center rounded-lg text-[2.4cqh]"
+            className="btn-ghost grid h-[8.5cqh] min-h-[36px] w-[8.5cqh] min-w-[36px] place-items-center rounded-full text-tro hover:text-trung"
             aria-label={settings.sound ? 'Tắt âm thanh' : 'Bật âm thanh'}
             title="Âm thanh"
           >
-            {settings.sound ? '🔊' : '🔇'}
+            <Icon name={settings.sound ? 'sound' : 'mute'} />
           </button>
           <button
             type="button"
             onClick={() => setShowRules(true)}
-            className="btn-secondary grid h-[9cqh] min-h-[34px] w-[9cqh] min-w-[34px] place-items-center rounded-lg text-[2.4cqh] font-extrabold"
+            className="btn-ghost grid h-[8.5cqh] min-h-[36px] w-[8.5cqh] min-w-[36px] place-items-center rounded-full text-tro hover:text-trung"
             aria-label="Luật Tiến Lên"
             title="Luật nhanh"
           >
-            ?
+            <Icon name="help" />
           </button>
           <button
             type="button"
             onClick={() => st.setMode(isPractice ? 'quick' : 'practice')}
-            className={`btn-secondary h-[9cqh] min-h-[34px] rounded-lg px-[1cqw] text-[2cqh] font-bold ${isPractice ? 'ring-2 ring-emerald-300 text-emerald-200' : 'opacity-85'}`}
-            title="Bật hoặc tắt Chế độ Học (HLV gợi ý, chấm nước đi, đi lại)"
+            className={`btn-secondary h-[8.5cqh] min-h-[36px] rounded-lg px-[1cqw] text-[1.9cqh] font-semibold ${isPractice ? 'border-ngoc/60 text-ngoc-sang' : 'text-tro'}`}
+            title="Bật hoặc tắt huấn luyện viên (gợi ý, chấm nước đi, đi lại)"
           >
-            {isPractice ? 'Học: Bật' : 'Học: Tắt'}
+            {isPractice ? 'HLV: Bật' : 'HLV: Tắt'}
           </button>
           <button
             type="button"
             onClick={() => setShowPanel((v) => !v)}
-            className={`btn-secondary h-[9cqh] min-h-[34px] rounded-lg px-[1cqw] text-[2.1cqh] font-bold ${showPanel ? 'ring-2 ring-amber-300' : ''}`}
+            className={`btn-secondary h-[8.5cqh] min-h-[36px] rounded-lg px-[1cqw] text-[2cqh] font-semibold ${showPanel ? 'border-vang/60 text-vang' : ''}`}
           >
             {isPractice ? 'HLV' : 'Nhật ký'}
           </button>
           <button
             type="button"
             onClick={() => setShowSettings(true)}
-            className="btn-secondary grid h-[9cqh] min-h-[34px] w-[9cqh] min-w-[34px] place-items-center rounded-lg text-[2.4cqh]"
+            className="btn-ghost grid h-[8.5cqh] min-h-[36px] w-[8.5cqh] min-w-[36px] place-items-center rounded-full text-tro hover:text-trung"
             aria-label="Cài đặt Tiến Lên"
             title="Cài đặt"
           >
-            ⚙
+            <Icon name="settings" />
           </button>
         </div>
       </div>
+
+      {/* Đang tới lượt ai, còn bao nhiêu giây */}
+      {game && game.phase === 'playing' && (
+        <>
+          <TurnBanner
+            name={names[game.turn]}
+            isMe={game.turn === 0}
+            deadline={st.deadline}
+            total={settings.turnSeconds > 0 ? settings.turnSeconds : 20}
+            leading={!top}
+          />
+          <p className="sr-only" aria-live="polite">
+            {game.turn === 0 ? 'Tới lượt bạn' : `Tới lượt ${names[game.turn]}`}
+          </p>
+        </>
+      )}
 
       {/* Ghế */}
       {seats.map((seat, i) => {
@@ -426,34 +471,13 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
         </div>
       )}
 
-      {/* Hiệu ứng CHẶT! / TỚI TRẮNG */}
-      <AnimatePresence>
-        {st.effect?.kind === 'chop' && (
-          <motion.div
-            key={st.effect.key}
-            initial={{ scale: 0.3, opacity: 0, rotate: -12 }}
-            animate={{ scale: 1, opacity: 1, rotate: -6 }}
-            exit={{ opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 14 }}
-            onAnimationComplete={() => setTimeout(() => useTienLen.setState({ effect: null }), 700)}
-            className="pointer-events-none absolute left-1/2 top-[30cqh] z-40 -translate-x-1/2 text-[12cqh] font-black text-red-500 [text-shadow:0_0_2cqh_#fde047,0_4px_0_#7f1d1d]"
-          >
-            CHẶT!
-          </motion.div>
-        )}
-        {st.effect?.kind === 'instant' && (
-          <motion.div
-            key={st.effect.key}
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="pointer-events-none absolute left-1/2 top-[28cqh] z-40 -translate-x-1/2 rounded-2xl border-2 border-amber-300 bg-gradient-to-b from-amber-500 to-red-700 px-[4cqw] py-[1.8cqh] text-center shadow-2xl"
-          >
-            <div className="text-[7cqh] font-black text-white text-shadow">TỚI TRẮNG!</div>
-            <div className="text-[3cqh] font-bold text-amber-100">{st.effect.text}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Hiệu ứng CHẶT! / TỚI TRẮNG bằng chữ 3D ResultSpotlight */}
+      {st.effect?.kind === 'chop' && (
+        <ResultSpotlight key={`chop-${st.effect.key}`} title="CHẶT!" detail={st.effect.text} tone="son" net={null} />
+      )}
+      {st.effect?.kind === 'instant' && (
+        <ResultSpotlight key={`inst-${st.effect.key}`} title="TỚI TRẮNG!" detail={st.effect.text} tone="vang" net={null} />
+      )}
 
       {showWinConfetti && <Confetti count={28} />}
 

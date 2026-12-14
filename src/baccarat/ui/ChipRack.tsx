@@ -33,7 +33,7 @@ export function ChipRack({
   const btn = 'btn-secondary min-h-[44px] rounded-xl px-[clamp(6px,1.2vmin,14px)] text-[clamp(11px,1.8vmin,15px)] font-bold disabled:opacity-40';
   return (
     <div className="flex h-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
-      <div className="flex min-w-0 items-center gap-[clamp(3px,0.7vmin,8px)] overflow-x-auto py-0.5 scroll-thin" role="radiogroup" aria-label="Chọn chip">
+      <div className="flex min-w-0 items-center gap-[clamp(3px,0.7vmin,8px)] overflow-x-auto px-1 pb-1.5 pt-3 scroll-thin" role="radiogroup" aria-label="Chọn phỉnh">
         {!canAffordAny && <span className="text-sm font-semibold text-amber-200">Hết vàng trên bàn — bấm “+ Thêm vàng”.</span>}
         {chips.map((c) => {
           const disabledChip = c > tableGold;
@@ -46,13 +46,7 @@ export function ChipRack({
               aria-label={`Chip ${formatGold(c)}`}
               disabled={disabledChip}
               onClick={() => onChip(c)}
-              className={`h-[clamp(44px,8.5vmin,62px)] w-[clamp(44px,8.5vmin,62px)] shrink-0 rounded-full transition ${
-                disabledChip
-                  ? 'cursor-not-allowed opacity-30 grayscale'
-                  : chip === c
-                    ? '-translate-y-1 scale-105 drop-shadow-[0_4px_10px_rgba(250,204,21,0.45)]'
-                    : 'opacity-90 hover:opacity-100'
-              }`}
+              className="phinh h-[clamp(44px,8.5vmin,62px)] w-[clamp(44px,8.5vmin,62px)] shrink-0"
             >
               <Chip value={c} selected={chip === c && !disabledChip} />
             </button>

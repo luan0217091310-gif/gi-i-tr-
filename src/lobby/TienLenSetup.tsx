@@ -21,10 +21,10 @@ export function TienLenSetup({ initialMode = 'quick', onCancel, onEnter }: { ini
 
   if (step === 'options') {
     return (
-      <Dialog title="Tiến Lên — chọn bàn" onClose={onCancel}>
-        <div className="space-y-3">
+      <Dialog title="Bàn Tiến Lên" onClose={onCancel}>
+        <div className="space-y-5">
           <div>
-            <div className="mb-1 text-sm font-semibold text-slate-300">Chế độ</div>
+            <div className="mb-2 text-sm font-semibold text-trung">Chế độ</div>
             <Segmented
               value={mode}
               onChange={setMode}
@@ -35,11 +35,11 @@ export function TienLenSetup({ initialMode = 'quick', onCancel, onEnter }: { ini
             />
           </div>
           <div>
-            <div className="mb-1 text-sm font-semibold text-slate-300">Số người</div>
+            <div className="mb-2 text-sm font-semibold text-trung">Số người</div>
             <Segmented value={n} onChange={setN} options={[2, 3, 4].map((k) => ({ value: k as PlayerCount, label: `${k} người` }))} />
           </div>
           <div>
-            <div className="mb-1 text-sm font-semibold text-slate-300">Cấp máy</div>
+            <div className="mb-2 text-sm font-semibold text-trung">Cấp máy</div>
             <Segmented
               value={level}
               onChange={setLevel}
@@ -48,7 +48,7 @@ export function TienLenSetup({ initialMode = 'quick', onCancel, onEnter }: { ini
             />
           </div>
           <div>
-            <div className="mb-1 text-sm font-semibold text-slate-300">Kết thúc ván</div>
+            <div className="mb-2 text-sm font-semibold text-trung">Kết thúc ván</div>
             <Segmented
               value={endMode}
               onChange={setEndMode}
@@ -58,7 +58,7 @@ export function TienLenSetup({ initialMode = 'quick', onCancel, onEnter }: { ini
               ]}
             />
           </div>
-          <button type="button" className="btn-primary min-h-[52px] w-full rounded-xl text-xl font-extrabold" onClick={() => setStep('buyin')}>
+          <button type="button" className="btn-primary mt-2 min-h-[52px] w-full rounded-xl text-[17px] font-bold" onClick={() => setStep('buyin')}>
             Tiếp tục
           </button>
         </div>
@@ -76,14 +76,14 @@ export function TienLenSetup({ initialMode = 'quick', onCancel, onEnter }: { ini
       onConfirm={(amount) => onEnter({ mode, numPlayers: n, botLevel: level, endMode, bet }, amount)}
       extra={
         <div>
-          <div className="mb-1 text-sm font-semibold text-slate-300">Mức cược B (vàng)</div>
+          <div className="mb-2 text-sm font-semibold text-trung">Mức cược B (vàng)</div>
           <Segmented
             value={bet}
             onChange={setBet}
             cols={4}
             options={WALLET_CONFIG.tienLen.bets.map((b) => ({ value: b, label: formatGold(b), disabled: minBuyIn('tienlen', b) > balance }))}
           />
-          <p className="mt-1 text-xs text-slate-400">Tối thiểu mang vào = 20 × mức cược.</p>
+          <p className="mt-2 text-[13px] text-tro">Tối thiểu mang vào = 20 × mức cược.</p>
         </div>
       }
     />

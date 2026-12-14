@@ -43,7 +43,7 @@ export const DEFAULT_RULES: RulesConfig = {
   numPlayers: 4,
   endMode: 'ranking',
   mustPlayLowestFirst: true,
-  direction: 'cw',
+  direction: 'ccw',
   pairSeqInterrupt: false,
   instantWin: {
     dragon: true,
@@ -98,7 +98,7 @@ export const TIMING = {
     fast: [600, 800],
   } as Record<'slow' | 'normal' | 'fast', [number, number]>,
   interruptWindowMs: 3000,
-  turnSecondsOptions: [10, 15, 20, 30, 0] as const,
+  turnSecondsOptions: [10, 15, 20, 30, 45] as const,
   defaultTurnSeconds: 20,
 };
 

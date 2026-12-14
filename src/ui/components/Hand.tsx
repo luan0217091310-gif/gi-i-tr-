@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { analyzeHand } from '../../ai/handAnalyzer';
 import { type Card, sortCards } from '../../engine/cards';
 import { CardFace } from './Card';
@@ -29,8 +29,9 @@ const CARD_W = 8.6; // cqw
 const AREA_W = 74; // cqw
 
 /**
- * Bài của bạn xoè chồng dưới đáy.
- * Chạm để chọn (lá nhô lên), vuốt ngang để chọn nhiều lá, chạm đúp → tự chọn bộ hợp lý.
+ * Bài của bạn xoè hình quạt cung tròn nhẹ dưới đáy.
+ * Rê chuột (pointer: fine) nhấc nhẹ lá và tách lá kề bên cho dễ nhìn;
+ * chạm để chọn, vuốt ngang để chọn nhiều lá, chạm đúp → tự chọn bộ hợp lý.
  */
 export function Hand({ cards, selected, sortMode, fourColor, disabled, hinted, onToggle, onSet, onDoubleTap }: HandProps) {
   const ordered = useMemo(() => orderHand(cards, sortMode), [cards, sortMode]);
@@ -39,6 +40,7 @@ export function Hand({ cards, selected, sortMode, fourColor, disabled, hinted, o
   const total = n ? CARD_W + step * (n - 1) : 0;
   const drag = useRef<{ mode: 'add' | 'remove'; visited: Set<Card>; startCard: Card; moved: boolean } | null>(null);
   const lastTap = useRef<{ card: Card; t: number } | null>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const selSet = useMemo(() => new Set(selected), [selected]);
   const hintSet = useMemo(() => new Set(hinted ?? []), [hinted]);
 
@@ -87,30 +89,71 @@ export function Hand({ cards, selected, sortMode, fourColor, disabled, hinted, o
     drag.current = null;
   };
 
+  const maxFanDeg = Math.min(9, n * 0.78);
+
   return (
     <div
       className="relative h-full touch-none"
       style={{ width: `${total}cqw` }}
       onPointerMove={onPointerMove}
       onPointerUp={end}
-      onPointerLeave={end}
+      onPointerLeave={() => {
+        end();
+        setHoverIdx(null);
+      }}
       onPointerCancel={end}
     >
       {ordered.map((c, i) => {
         const sel = selSet.has(c);
+        const hovered = hoverIdx === i && !disabled;
+        const t = n > 1 ? (i - (n - 1) / 2) / ((n - 1) / 2) : 0; // -1..1
+        const fanDeg = t * maxFanDeg;
+        const arcDropPct = t * t * 9; // cung tròn nhẹ, 2 đầu hơi hạ xuống
+        // Tách nhẹ 2 lá hàng xóm khi rê chuột vào lá bài
+        let spreadX = 0;
+        if (hoverIdx !== null && hoverIdx !== i && !disabled) {
+          const dist = i - hoverIdx;
+          if (Math.abs(dist) <= 2) {
+            spreadX = dist > 0 ? (3 - dist) * 0.65 : -(3 + dist) * 0.45;
+          }
+        }
+        const yPct = sel ? -20 : hovered ? -9 : arcDropPct;
         return (
           <motion.div
             key={c}
             layoutId={`card-${c}`}
             data-card={c}
             className="absolute bottom-0 cursor-pointer"
-            style={{ left: `${i * step}cqw`, width: `${CARD_W}cqw`, height: `${CARD_W * 1.4}cqw`, zIndex: i }}
-            animate={{ y: sel ? '-18%' : '0%' }}
-            transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+            style={{
+              left: `${i * step}cqw`,
+              width: `${CARD_W}cqw`,
+              height: `${CARD_W * 1.4}cqw`,
+              zIndex: hovered ? 40 : i,
+              transformOrigin: '50% 115%',
+            }}
+            animate={{
+              x: `${spreadX}cqw`,
+              y: `${yPct}%`,
+              rotate: sel || hovered ? fanDeg * 0.35 : fanDeg,
+              scale: hovered ? 1.04 : 1,
+            }}
+            transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse' && !disabled) setHoverIdx(i);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') setHoverIdx((cur) => (cur === i ? null : cur));
+            }}
             onPointerDown={(e) => onPointerDown(e, c)}
           >
             <div
-              className={`h-full w-full rounded-[0.9cqw] ${sel ? 'shadow-[0_0_0_0.35cqw_#f5c542,0_6px_14px_rgba(0,0,0,0.5)]' : 'shadow-[0_3px_8px_rgba(0,0,0,0.45)]'} ${hintSet.has(c) && !sel ? 'ring-[0.4cqw] ring-sky-400' : ''}`}
+              className={`h-full w-full rounded-[0.9cqw] ${
+                sel
+                  ? 'shadow-[0_0_0_0.35cqw_#e0b257,0_10px_22px_rgba(0,0,0,0.6)]'
+                  : hovered
+                    ? 'shadow-[0_10px_20px_rgba(0,0,0,0.58)]'
+                    : 'shadow-[0_4px_10px_rgba(0,0,0,0.48)]'
+              } ${hintSet.has(c) && !sel ? 'ring-[0.4cqw] ring-sky-400' : ''}`}
             >
               <CardFace card={c} fourColor={fourColor} />
             </div>

@@ -9,8 +9,11 @@ import {
 import type { RoadEntry } from '../tableLogic';
 
 const ROWS = 6;
-const COLOR_HEX: Record<DerivedColor, string> = { R: '#dc2626', B: '#2563eb' };
-const WIN_HEX: Record<'B' | 'P' | 'T', string> = { B: '#dc2626', P: '#2563eb', T: '#16a34a' };
+/** Màu nét trên nền sơn mài tối (đã kiểm mù màu và tương phản bằng trình kiểm bảng màu). */
+const COLOR_HEX: Record<DerivedColor, string> = { R: '#e2553a', B: '#6d8fd8' };
+const WIN_HEX: Record<'B' | 'P' | 'T', string> = { B: '#e2553a', P: '#6d8fd8', T: '#4fae8a' };
+/** Màu nền hạt có chữ trắng (đủ 4,5:1). */
+const BEAD_FILL: Record<'B' | 'P' | 'T', string> = { B: '#b23a22', P: '#3d63b8', T: '#2e7d63' };
 const WIN_TEXT: Record<'B' | 'P' | 'T', string> = { B: 'Cái', P: 'Con', T: 'Hòa' };
 
 /** Một ký hiệu đơn của cầu phụ (dùng trong ô lưới và nút Hỏi Cái / Hỏi Con). */
@@ -27,7 +30,7 @@ export function DerivedSymbol({
 }) {
   if (!color) {
     return (
-      <span className="inline-grid place-items-center text-[10px] font-bold text-slate-400" style={{ width: size, height: size }}>
+      <span className="inline-grid place-items-center text-[10px] font-bold text-tro" style={{ width: size, height: size }}>
         ·
       </span>
     );
@@ -49,16 +52,15 @@ function GridWrap({ cols, cellPx, children }: { cols: number; cellPx: number; ch
   }, [cols]);
 
   return (
-    <div ref={ref} className="overflow-x-auto rounded-lg border border-slate-300/90 bg-[#f8fafc] shadow-inner scroll-thin">
+    <div ref={ref} className="overflow-x-auto rounded-lg bg-[#1c1411] scroll-thin">
       <div
         className="relative"
         style={{
           minWidth: '100%',
           width: cols * cellPx,
           height: ROWS * cellPx,
-          backgroundColor: '#f8fafc',
           backgroundImage:
-            'linear-gradient(to right, #cbd5e1 1px, transparent 1px), linear-gradient(to bottom, #cbd5e1 1px, transparent 1px)',
+            'linear-gradient(to right, rgba(242,233,218,0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(242,233,218,0.07) 1px, transparent 1px)',
           backgroundSize: `${cellPx}px ${cellPx}px`,
         }}
       >
@@ -79,22 +81,22 @@ export function BeadPlateGrid({ cells, minCols = 10, cellPx = 18 }: { cells: Bea
           key={c.index}
           className="absolute grid place-items-center"
           style={{ left: c.col * cellPx, top: c.row * cellPx, width: cellPx, height: cellPx }}
-          title={`#${c.index + 1}: ${WIN_TEXT[c.entry.winner]} (${c.entry.playerTotal}–${c.entry.bankerTotal})`}
+          title={`Ván ${c.index + 1}: ${WIN_TEXT[c.entry.winner]} thắng, Con ${c.entry.playerTotal}, Cái ${c.entry.bankerTotal}`}
         >
           <svg viewBox="0 0 24 24" className="h-[86%] w-[86%]">
             <circle
               cx="12"
               cy="12"
               r="10.2"
-              fill={WIN_HEX[c.entry.winner]}
-              stroke={c.entry.natural ? '#f5c542' : 'none'}
+              fill={BEAD_FILL[c.entry.winner]}
+              stroke={c.entry.natural ? '#d8a648' : 'none'}
               strokeWidth={c.entry.natural ? 2 : 0}
             />
-            <text x="12" y="12.5" dy="0.32em" textAnchor="middle" fontSize="8" fontWeight="800" fill="#fff">
-              {WIN_TEXT[c.entry.winner]}
+            <text x="12" y="12.5" dy="0.32em" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">
+              {c.entry.winner === 'B' ? c.entry.bankerTotal : c.entry.playerTotal}
             </text>
-            {c.entry.bankerPair && <circle cx="4" cy="4" r="3" fill="#dc2626" stroke="#fff" strokeWidth="1" />}
-            {c.entry.playerPair && <circle cx="20" cy="20" r="3" fill="#2563eb" stroke="#fff" strokeWidth="1" />}
+            {c.entry.bankerPair && <circle cx="4" cy="4" r="3" fill={WIN_HEX.B} stroke="#1c1411" strokeWidth="1.2" />}
+            {c.entry.playerPair && <circle cx="20" cy="20" r="3" fill={WIN_HEX.P} stroke="#1c1411" strokeWidth="1.2" />}
           </svg>
         </div>
       ))}
@@ -127,16 +129,16 @@ export function BigRoadGrid({
         <circle cx="12" cy="12" r="9" fill="none" stroke={WIN_HEX[c.winner]} strokeWidth="3.2" opacity={isPreview ? 0.85 : 1} />
         {c.ties > 0 && (
           <>
-            <line x1="5" y1="19" x2="19" y2="5" stroke="#16a34a" strokeWidth="2.8" strokeLinecap="round" />
+            <line x1="5" y1="19" x2="19" y2="5" stroke={WIN_HEX.T} strokeWidth="2.8" strokeLinecap="round" />
             {c.ties > 1 && (
-              <text x="12" y="12.5" dy="0.33em" textAnchor="middle" fontSize="10" fontWeight="900" fill="#15803d">
+              <text x="12" y="12.5" dy="0.33em" textAnchor="middle" fontSize="10" fontWeight="900" fill="#f2e9da">
                 {c.ties}
               </text>
             )}
           </>
         )}
-        {c.bankerPair && <circle cx="4.5" cy="4.5" r="3" fill="#dc2626" stroke="#fff" strokeWidth="0.8" />}
-        {c.playerPair && <circle cx="19.5" cy="19.5" r="3" fill="#2563eb" stroke="#fff" strokeWidth="0.8" />}
+        {c.bankerPair && <circle cx="4.5" cy="4.5" r="3" fill={WIN_HEX.B} stroke="#1c1411" strokeWidth="1" />}
+        {c.playerPair && <circle cx="19.5" cy="19.5" r="3" fill={WIN_HEX.P} stroke="#1c1411" strokeWidth="1" />}
       </svg>
     </div>
   );

@@ -283,3 +283,52 @@ sequenceDiagram
 - [x] **Đẩy mã nguồn lên GitHub:** `https://github.com/luan0217091310-gif/gi-i-tr-` (`.gitignore` đã chặn tuyệt đối `.env.local` và `server/data/*.json`).
 - [x] **Triển khai Demo trên Vercel:** Import repo GitHub vào Vercel, thêm biến môi trường theo mẫu `.env.example` (`APP_NAME`, `AUTH_SECRET`, `TABLE_SECRET`), bấm Deploy (`vercel.json` + `api/[...path].ts` đã cấu hình sẵn).
 - [x] **Sao lưu & Quay lui dữ liệu cục bộ:** Khi nâng cấp schema, `server/db.ts` tự tạo bản sao lưu `server/data/db.json.v1.backup.<ts>.json`; để quay lui chỉ cần dừng server và đổi tên file backup về `db.json`.
+
+## 5. Cập nhật giao diện và luật chơi (15/12/2026)
+
+Ảnh chụp ở mục 3 là giao diện cũ; phần dưới đây ghi lại những gì đã đổi.
+
+**Giao diện chung**
+- Làm lại toàn bộ theo hệ "Sơn mài": nền gỗ sơn then, vàng chỉ dùng cho tiền và nút chính, son cho Cái/Tài, chàm cho Con/Xỉu, ngọc cho Hòa/Bão. Có giao diện sáng "Men ngọc" (Cài đặt, hoặc nút mặt trời); bàn chơi luôn tối.
+- Token màu và chuyển động nằm trong `src/index.css`. Bộ thành phần dùng chung nằm trong `src/ui/kit/`:
+  - AppShell, Toast, motion.
+  - TableChrome: đầu bàn, đồng hồ, hiệu ứng thắng, hộp Cài đặt trên bàn.
+  - ChipThrow: ném phỉnh và chồng phỉnh.
+- Router dùng hash: nút Back của trình duyệt chạy đúng, có trang 404. Rời bàn đang chơi luôn hỏi lại trước, để không mất vàng.
+- Thanh điều hướng còn: Chơi, Quà, Xếp hạng, Tôi. Đã bỏ mục Học.
+- Cài đặt có: Lịch sử đã chơi, Thống kê lãi lỗ (gồm cả bàn chung trên server), âm lượng, nhạc nền, giảm chuyển động, bài 4 màu, giao diện.
+
+**Tiến Lên**
+- Mặc định đánh ngược chiều kim đồng hồ. Cài đặt cũ được chuyển tự động (`migrateSettings`, bản 3), và 16 thế bài đã được lật trái/phải cho khớp.
+- Lượt nào cũng có đồng hồ, cả lượt của máy:
+  - Bảng "Đang tới lượt" hiện tên và số giây còn lại; ghế đang tới lượt sáng lên.
+  - Hết giờ thì tự bỏ lượt. Nếu đang đi đầu vòng (không được bỏ) thì tự đánh lá nhỏ nhất.
+  - Đã bỏ lựa chọn "không giới hạn".
+
+**Baccarat bàn chung**
+- Hai chế độ mở bài: Tự động mở lần lượt từng lá, hoặc Tự nặn (phải kéo lưng bài ra khoảng 90% lá mới lật).
+- Chia bài:
+  - Lá bay từ hộp bài theo đường cong. Mỗi bên 2 lá trước; lá thứ ba chỉ chia khi luật bắt bốc, kèm câu giải thích.
+  - Điểm cộng dồn theo từng lá mở (ví dụ 6 + 3 = 9).
+- Có đồng hồ tròn đếm giây.
+- Bảng cầu đã chuyển sang nền tối. Tab Gợi ý chỉ đưa thông tin thật, không đoán ván sau.
+
+**Tài Xỉu bàn chung**
+- Bát xúc xắc:
+  - 3 giây cuối giờ đặt cửa, bát run nhẹ. Khi chốt, bát lắc mạnh.
+  - Bát tự mở, hoặc người chơi tự kéo nắp ra gần hết (Tự nặn bát). Xúc xắc tung ra rồi dừng ở kết quả.
+- Tab bên cạnh bàn:
+  - Bảng cầu: cầu hạt và đại lộ.
+  - Biểu đồ: tổng 3 viên và từng viên theo phiên, cộng tần suất từng mặt.
+  - Gợi ý: lợi thế nhà cái tính trên 216 tổ hợp.
+
+**Khi thắng (cả hai bàn chung)**
+- Mọi cửa trúng đều sáng lên và có nhãn "Thắng"; cửa thua mờ đi.
+- Chữ kết quả 3D giữa màn hình. Nếu người chơi thắng: màn hình sáng vàng, xu rơi, số dư sáng lên kèm "+X".
+- Âm thanh nhẹ khi thắng và khi thua.
+- Phỉnh bay từ khay vào giữa ô cược và xếp thành chồng.
+
+**Còn để sau**
+- Dựng lại trang giới thiệu đầy đủ theo danh sách kỹ thuật front-end.
+- Đổi bàn Tiến Lên (offline và online) cùng các màn Quà, Xếp hạng, Hồ sơ sang hẳn giao diện mới.
+- Bàn Baccarat học (offline) chưa có hiệu ứng ném phỉnh.

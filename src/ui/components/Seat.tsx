@@ -23,21 +23,38 @@ interface SeatProps {
   onAvatarClick?: () => void;
 }
 
-/** Vòng đếm giờ quanh avatar: xanh → vàng → đỏ. */
-function TimerRing({ deadline, total }: { deadline: number; total: number }) {
+/** Giây còn lại tới hạn chót, cập nhật 5 lần mỗi giây. */
+export function useSecondsLeft(deadline: number | null) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 100);
+    if (!deadline) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(id);
   }, [deadline]);
-  const left = Math.max(0, deadline - now) / (total * 1000);
-  const color = left > 0.5 ? '#34d399' : left > 0.25 ? '#facc15' : '#ef4444';
+  return deadline ? Math.max(0, (deadline - now) / 1000) : 0;
+}
+
+/** Vòng đếm giờ quanh avatar (ngọc → vàng → son) kèm số giây còn lại. */
+function TimerRing({ deadline, total }: { deadline: number; total: number }) {
+  const sec = useSecondsLeft(deadline);
+  const frac = Math.min(1, sec / total);
+  const color = frac > 0.5 ? '#7cc7a8' : frac > 0.25 ? '#e9bf63' : '#e2553a';
   const C = 2 * Math.PI * 46;
   return (
-    <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-[-8%] h-[116%] w-[116%] -rotate-90">
-      <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(0,0,0,0.35)" strokeWidth="6" />
-      <circle cx="50" cy="50" r="46" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${C * left} ${C}`} />
-    </svg>
+    <>
+      <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-[-10%] h-[120%] w-[120%] -rotate-90" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth="7" />
+        <circle cx="50" cy="50" r="46" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${C * frac} ${C}`} />
+      </svg>
+      <span
+        className={`absolute -bottom-[1.2cqh] -right-[1.2cqh] grid h-[4.6cqh] min-h-[22px] min-w-[22px] place-items-center rounded-full px-[0.6cqh] font-display text-[2.5cqh] font-bold tabular text-white shadow ${sec <= 5 ? 'dong-ho-gap' : ''}`}
+        style={{ background: color === '#e9bf63' ? '#9a6a1c' : color === '#e2553a' ? '#b23a22' : '#2e7d63' }}
+        aria-hidden="true"
+      >
+        {Math.ceil(sec)}
+      </span>
+    </>
   );
 }
 
@@ -51,13 +68,13 @@ export const Seat = memo(function Seat(p: SeatProps) {
         <button
           type="button"
           onClick={p.onAvatarClick}
-          className={`relative h-[11cqh] w-[11cqh] min-h-[40px] min-w-[40px] rounded-full ${p.isTurn ? 'ring-[0.5cqh] ring-amber-300' : 'ring-[0.3cqh] ring-black/40'} ${p.place !== null || p.cong ? 'opacity-60' : ''}`}
+          className={`relative h-[11cqh] w-[11cqh] min-h-[40px] min-w-[40px] rounded-full ${p.isTurn ? 'luot-sang' : 'ring-[0.3cqh] ring-black/40'} ${p.place !== null || p.cong ? 'opacity-60' : ''}`}
           aria-label={p.seat.name}
         >
           <div className="h-full w-full overflow-hidden rounded-full shadow-lg">
             <Avatar variant={p.seat.avatar} human={p.seat.isHuman} />
           </div>
-          {p.isTurn && p.deadline && p.turnSeconds > 0 && <TimerRing deadline={p.deadline} total={p.turnSeconds} />}
+          {p.isTurn && p.deadline && <TimerRing deadline={p.deadline} total={p.turnSeconds > 0 ? p.turnSeconds : 20} />}
           {p.thinking && (
             <span className="absolute -bottom-[1cqh] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-[0.8cqw] text-[1.7cqh]">
               đang nghĩ…

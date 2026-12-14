@@ -1,9 +1,9 @@
 /**
  * Hệ thống Cấp VIP (Xếp hạng người chơi hay nhất), giới hạn cấp điểm 5.000.000/ngày
- * và bộ mệnh giá chip chuẩn dùng chung toàn app "Chơi đánh bài cùng Hữu Luân".
+ * và bộ mệnh giá chip chuẩn dùng chung toàn app "Sảnh Bài Việt".
  */
 
-export const APP_BRAND = 'Chơi đánh bài cùng Hữu Luân';
+export const APP_BRAND = 'Sảnh Bài Việt';
 
 /** Hạn mức điểm ảo cấp miễn phí tối đa mỗi ngày (điểm danh + ưu đãi + nhiệm vụ + hỗ trợ). */
 export const DAILY_GRANT_CAP = 5_000_000;

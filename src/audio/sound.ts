@@ -1,7 +1,7 @@
 import { Howl } from 'howler';
 import { useSettings } from '../store/settingsStore';
 
-export type SfxId = 'deal' | 'play' | 'pass' | 'chip' | 'chop' | 'win' | 'lose' | 'tick' | 'select';
+export type SfxId = 'deal' | 'play' | 'pass' | 'chip' | 'chop' | 'win' | 'lose' | 'tick' | 'select' | 'slide' | 'flip' | 'winSoft' | 'loseSoft' | 'rattle';
 
 const SR = 22_050;
 
@@ -89,17 +89,86 @@ function buildSfxSamples(id: SfxId): Float32Array {
     }
     case 'tick':
       return synth(0.04, (t) => Math.sin(2 * Math.PI * 1100 * t) * Math.exp(-t * 110) * 0.3);
+    case 'slide': {
+      // Lá bài trượt trên mặt khay: tiếng xoẹt mềm (nhiễu làm mượt) to dần rồi tắt.
+      let lp = 0;
+      return synth(0.2, (t, i) => {
+        lp += (noise(i) - lp) * 0.18;
+        const env = Math.sin(Math.PI * Math.min(1, t / 0.2)) * Math.exp(-t * 6);
+        return lp * env * 0.9;
+      });
+    }
+    case 'flip': {
+      // Lật bài: một tiếng "phạch" ngắn, nhẹ.
+      let lp = 0;
+      return synth(0.09, (t, i) => {
+        lp += (noise(i) - lp) * 0.35;
+        return (lp * 0.8 + Math.sin(2 * Math.PI * 520 * t) * 0.15) * Math.exp(-t * 48) * 0.7;
+      });
+    }
+    case 'rattle': {
+      // Xúc xắc va vào thành bát: chuỗi tiếng "cạch" ngắn, cao độ hơi khác nhau.
+      const hits = [0, 0.07, 0.15, 0.21, 0.3, 0.36, 0.45, 0.52];
+      return synth(0.6, (t, i) => {
+        let sum = 0;
+        hits.forEach((at, k) => {
+          const dt = t - at;
+          if (dt >= 0 && dt < 0.05) sum += (Math.sin(2 * Math.PI * (1800 + k * 140) * dt) * 0.5 + noise(i) * 0.35) * Math.exp(-dt * 120);
+        });
+        return sum * 0.5;
+      });
+    }
+    case 'winSoft': {
+      // Thắng: hai nốt chuông trong (Mi – Si), vào êm, ngân ngắn, không chói.
+      const notes: [number, number][] = [
+        [659.25, 0],
+        [987.77, 0.12],
+      ];
+      return synth(0.9, (t) => {
+        let sum = 0;
+        for (const [f, at] of notes) {
+          const dt = t - at;
+          if (dt < 0) continue;
+          const attack = Math.min(1, dt / 0.012);
+          sum += (Math.sin(2 * Math.PI * f * dt) + 0.25 * Math.sin(2 * Math.PI * f * 2 * dt)) * attack * Math.exp(-dt * 4.2) * 0.22;
+        }
+        return sum;
+      });
+    }
+    case 'loseSoft': {
+      // Thua: hai nốt trầm đi xuống (Son – Mi), rất nhỏ, như một tiếng thở ra.
+      const notes: [number, number][] = [
+        [392.0, 0],
+        [329.63, 0.16],
+      ];
+      return synth(0.75, (t) => {
+        let sum = 0;
+        for (const [f, at] of notes) {
+          const dt = t - at;
+          if (dt < 0) continue;
+          const attack = Math.min(1, dt / 0.04);
+          sum += Math.sin(2 * Math.PI * f * dt) * attack * Math.exp(-dt * 5.5) * 0.16;
+        }
+        return sum;
+      });
+    }
   }
 }
 
 const cache: Partial<Record<SfxId, Howl>> = {};
+const baseVolume = (id: SfxId) => (id === 'win' || id === 'chop' ? 0.55 : id === 'winSoft' ? 0.4 : id === 'loseSoft' ? 0.3 : 0.45);
+/** Âm lượng chung theo cài đặt (0–1), cong nhẹ để thanh trượt nghe đều tai hơn. */
+export const masterVolume = () => {
+  const v = Math.max(0, Math.min(100, useSettings.getState().volume ?? 70)) / 100;
+  return v * v;
+};
 const canAudio = () => typeof window !== 'undefined' && typeof btoa === 'function';
 
 function getHowl(id: SfxId): Howl | null {
   if (!canAudio()) return null;
   if (!cache[id]) {
     try {
-      cache[id] = new Howl({ src: [encodeWav(buildSfxSamples(id))], volume: id === 'win' || id === 'chop' ? 0.55 : 0.45 });
+      cache[id] = new Howl({ src: [encodeWav(buildSfxSamples(id))], volume: baseVolume(id) });
     } catch {
       return null;
     }
@@ -111,7 +180,10 @@ function getHowl(id: SfxId): Howl | null {
 export function playSfx(id: SfxId): void {
   if (!useSettings.getState().sound) return;
   try {
-    getHowl(id)?.play();
+    const h = getHowl(id);
+    if (!h) return;
+    h.volume(baseVolume(id) * masterVolume() * 1.6);
+    h.play();
   } catch {
     /* bỏ qua lỗi autoplay trình duyệt */
   }
@@ -153,7 +225,7 @@ function playWarmChord() {
     osc.type = 'sine';
     osc.frequency.value = freq;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.015, now + 0.6);
+    gain.gain.linearRampToValueAtTime(Math.max(0.0002, 0.015 * masterVolume() * 1.6), now + 0.6);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
     osc.connect(gain);
     gain.connect(ctx.destination);

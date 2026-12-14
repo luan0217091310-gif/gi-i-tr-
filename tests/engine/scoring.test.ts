@@ -14,7 +14,8 @@ const P = (s: string): Move => ({ type: 'play', cards: C(s) });
 
 function custom(hands: string[], turn = 0, opts: { endMode?: 'ranking' | 'count'; hasPlayed?: boolean[] } = {}): GameState {
   return createCustomState({
-    rules: { ...DEFAULT_RULES, numPlayers: hands.length as 2 | 3 | 4, endMode: opts.endMode ?? 'ranking' },
+    // Kịch bản viết theo thứ tự 0→1→2→3 nên ghim chiều kim đồng hồ.
+    rules: { ...DEFAULT_RULES, direction: 'cw', numPlayers: hands.length as 2 | 3 | 4, endMode: opts.endMode ?? 'ranking' },
     hands: hands.map(C),
     turn,
     hasPlayed: opts.hasPlayed,

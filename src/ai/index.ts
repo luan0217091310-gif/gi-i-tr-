@@ -74,6 +74,8 @@ export function decide(view: PlayerView, profile: BotProfile, opts: DecideOption
   };
 }
 
+export { evaluateMoves } from './montecarlo';
+
 export function moveCombo(m: Move) {
   return m.type === 'play' ? parseCombo(m.cards) : null;
 }

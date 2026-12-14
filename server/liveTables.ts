@@ -39,7 +39,6 @@ export interface LiveTableDef {
   minVipLevel: number;
   /** Độ lệch giây giữa các bàn để sảnh luôn có bàn đang nhận cược. */
   offsetSec: number;
-  basePlayers: number;
 }
 
 export const LIVE_TABLES: readonly LiveTableDef[] = [
@@ -53,7 +52,6 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 500_000,
     minVipLevel: 1,
     offsetSec: 0,
-    basePlayers: 18,
   },
   {
     id: 'bac-royal',
@@ -65,7 +63,6 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 1_000_000,
     minVipLevel: 1,
     offsetSec: 12,
-    basePlayers: 26,
   },
   {
     id: 'bac-pro',
@@ -77,19 +74,17 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 2_000_000,
     minVipLevel: 1,
     offsetSec: 24,
-    basePlayers: 14,
   },
   {
     id: 'bac-vip',
     game: 'baccarat',
-    name: 'Baccarat VIP Hữu Luân',
+    name: 'Baccarat VIP Hoàng Kim',
     subtitle: 'Không hoa hồng · Bàn VIP tối đa 5M',
     tableType: 'noCommission',
     minBet: 50_000,
     maxBet: 5_000_000,
     minVipLevel: 1,
     offsetSec: 6,
-    basePlayers: 11,
   },
   {
     id: 'tx-classic',
@@ -100,7 +95,6 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 500_000,
     minVipLevel: 1,
     offsetSec: 0,
-    basePlayers: 34,
   },
   {
     id: 'tx-vip',
@@ -111,7 +105,6 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 2_000_000,
     minVipLevel: 1,
     offsetSec: 16,
-    basePlayers: 22,
   },
   {
     id: 'tx-master',
@@ -122,7 +115,6 @@ export const LIVE_TABLES: readonly LiveTableDef[] = [
     maxBet: 5_000_000,
     minVipLevel: 1,
     offsetSec: 28,
-    basePlayers: 15,
   },
 ];
 
@@ -135,6 +127,33 @@ function makeDeterministicRng(seedKey: string): (maxExclusive: number) => number
     const u32 = buf.readUInt32BE(0);
     return u32 % maxExclusive;
   };
+}
+
+/**
+ * Đếm người đang xem thật của từng bàn: mỗi lần client hỏi trạng thái bàn thì đánh dấu,
+ * quá PRESENCE_TTL_MS không hỏi lại thì không tính nữa. Không bao giờ cộng thêm số giả.
+ * (Trên Serverless mỗi instance đếm riêng nên con số có thể thấp hơn thực tế, nhưng không thổi phồng.)
+ */
+export const PRESENCE_TTL_MS = 20_000;
+
+export class LivePresence {
+  private seen = new Map<string, Map<string, number>>();
+
+  touch(tableId: string, viewerKey: string, now = Date.now()): void {
+    let m = this.seen.get(tableId);
+    if (!m) {
+      m = new Map();
+      this.seen.set(tableId, m);
+    }
+    m.set(viewerKey, now);
+  }
+
+  count(tableId: string, now = Date.now()): number {
+    const m = this.seen.get(tableId);
+    if (!m) return 0;
+    for (const [k, t] of m) if (now - t > PRESENCE_TTL_MS) m.delete(k);
+    return m.size;
+  }
 }
 
 export interface LiveClockSnapshot {
@@ -218,6 +237,7 @@ export function generateTaiXiuRound(tableId: string, shoeIndex: number, roundInS
 export interface LiveBaccaratState {
   def: LiveTableDef;
   clock: LiveClockSnapshot;
+  /** Số người đang xem thật (do app.ts gắn từ LivePresence; 0 nếu chưa ai). */
   playersOnline: number;
   /** Các ván đã hoàn thành trong shoe 50 ván hiện tại (để vẽ đủ 5 bảng cầu). */
   history: RoadEntry[];
@@ -260,11 +280,10 @@ export function getLiveBaccaratState(tableId: string, nowMs = Date.now()): LiveB
   const completedCount = clock.phase === 'reveal' && clock.phaseRemainingSec <= 1 ? clock.roundInShoe : clock.roundInShoe - 1;
   const history = coups.slice(0, completedCount).map(coupToRoad);
   const currentCoup = clock.phase === 'betting' ? null : coups[clock.roundInShoe - 1];
-  const jitter = (clock.roundInShoe * 3) % 7;
   return {
     def,
     clock,
-    playersOnline: def.basePlayers + jitter,
+    playersOnline: 0,
     history,
     currentCoup,
   };
@@ -281,11 +300,10 @@ export function getLiveTaiXiuState(tableId: string, nowMs = Date.now()): LiveTai
     history.push({ roundInShoe: r, dice: roll.dice, total: roll.total, outcome: roll.outcome });
   }
   const currentRoll = clock.phase === 'betting' ? null : generateTaiXiuRound(def.id, clock.shoeIndex, clock.roundInShoe);
-  const jitter = (clock.roundInShoe * 5) % 9;
   return {
     def,
     clock,
-    playersOnline: def.basePlayers + jitter,
+    playersOnline: 0,
     history,
     currentRoll,
   };

@@ -4,13 +4,16 @@ import { DEFAULT_RULES, type RulesConfig, TIMING, cloneRules } from '../engine/r
 import { KEYS, loadJSON, saveJSON } from './storage';
 
 export type BotSpeed = 'slow' | 'normal' | 'fast';
+export type ThemeChoice = 'dark' | 'light' | 'system';
 
 export interface Settings {
   rules: RulesConfig;
   botSpeed: BotSpeed;
-  /** 0 = không giới hạn */
+  /** Giây cho mỗi lượt Tiến Lên (luôn có giờ; hết giờ thì tự bỏ lượt). */
   turnSeconds: number;
   sound: boolean;
+  /** Âm lượng hiệu ứng và nhạc, 0–100. */
+  volume: number;
   music: boolean;
   vibrate: boolean;
   fourColor: boolean;
@@ -31,6 +34,27 @@ export interface Settings {
   bacExplain: boolean;
   /** Baccarat: nặn bài. */
   bacSqueeze: boolean;
+  /** Tài Xỉu: tự kéo nắp bát để mở (false = bát tự mở). */
+  txManual: boolean;
+  /** Giao diện: tối (sơn mài), sáng (men ngọc) hoặc theo hệ điều hành. Bàn chơi luôn tối. */
+  theme: ThemeChoice;
+  /** Phiên bản cài đặt. Bản 2: Tiến Lên mặc định đánh ngược chiều kim đồng hồ. */
+  settingsVersion: number;
+}
+
+/** Tăng khi cần chuyển đổi cài đặt cũ một lần. */
+export const SETTINGS_VERSION = 3;
+
+/** Cài đặt lưu trước bản 2 ghi chiều 'cw' chỉ vì đó là mặc định cũ → chuyển sang ngược chiều kim đồng hồ. */
+export function migrateSettings(saved: Partial<Settings>): Partial<Settings> {
+  const v = saved.settingsVersion ?? 1;
+  if (v >= SETTINGS_VERSION) return saved;
+  let out: Partial<Settings> = { ...saved };
+  // Bản 2: chiều đánh cũ 'cw' chỉ là mặc định cũ → ngược chiều kim đồng hồ.
+  if (v < 2 && out.rules) out = { ...out, rules: { ...out.rules, direction: 'ccw' } };
+  // Bản 3: bỏ "không giới hạn" giờ mỗi lượt; lượt nào cũng có đồng hồ.
+  if (v < 3 && (out.turnSeconds === undefined || out.turnSeconds <= 0)) out = { ...out, turnSeconds: TIMING.defaultTurnSeconds };
+  return { ...out, settingsVersion: SETTINGS_VERSION };
 }
 
 export type BacSpeed = 'suspense' | 'normal' | 'fast' | 'instant';
@@ -40,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   botSpeed: 'normal',
   turnSeconds: TIMING.defaultTurnSeconds,
   sound: true,
+  volume: 70,
   music: false,
   vibrate: true,
   fourColor: false,
@@ -53,10 +78,13 @@ export const DEFAULT_SETTINGS: Settings = {
   bacLive: false,
   bacExplain: true,
   bacSqueeze: false,
+  txManual: false,
+  theme: 'dark',
+  settingsVersion: SETTINGS_VERSION,
 };
 
 function loadSettings(): Settings {
-  const saved = loadJSON<Partial<Settings>>(KEYS.settings, {});
+  const saved = migrateSettings(loadJSON<Partial<Settings>>(KEYS.settings, {}));
   const rules = { ...DEFAULT_RULES, ...(saved.rules ?? {}) };
   rules.instantWin = { ...DEFAULT_RULES.instantWin, ...(saved.rules?.instantWin ?? {}) };
   rules.instantWinPriority = saved.rules?.instantWinPriority ?? [...DEFAULT_RULES.instantWinPriority];
@@ -80,7 +108,8 @@ export const useSettings = create<SettingsStore>((set, get) => ({
     set({ rules: { ...get().rules, ...patch } });
     persist(get());
   },
-  hydrate: (patch) => {
+  hydrate: (incoming) => {
+    const patch = migrateSettings(incoming);
     const rules = { ...get().rules, ...(patch.rules ?? {}) };
     rules.instantWin = { ...get().rules.instantWin, ...(patch.rules?.instantWin ?? {}) };
     set({ ...patch, rules });
@@ -98,6 +127,7 @@ function persist(s: Settings, sync = true): void {
     botSpeed: s.botSpeed,
     turnSeconds: s.turnSeconds,
     sound: s.sound,
+    volume: s.volume,
     music: s.music,
     vibrate: s.vibrate,
     fourColor: s.fourColor,
@@ -111,6 +141,9 @@ function persist(s: Settings, sync = true): void {
     bacLive: s.bacLive,
     bacExplain: s.bacExplain,
     bacSqueeze: s.bacSqueeze,
+    txManual: s.txManual,
+    theme: s.theme,
+    settingsVersion: SETTINGS_VERSION,
   };
   saveJSON(KEYS.settings, data);
   if (sync) syncSettingsToBackend(data);

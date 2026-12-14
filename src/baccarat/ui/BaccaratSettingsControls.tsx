@@ -13,7 +13,7 @@ export function BaccaratSettingsControls() {
   const s = useSettings();
   return (
     <div className="space-y-2">
-      <div className="rounded-xl bg-white/5 p-3">
+      <div className="rounded-xl bg-then p-4">
         <div className="mb-2 font-semibold">Tốc độ chia bài</div>
         <Segmented value={s.bacSpeed} onChange={(v) => s.set({ bacSpeed: v })} options={SPEED_OPTIONS} cols={4} />
       </div>

@@ -3,13 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="darkreader-lock" />
-    <meta name="theme-color" content="#0E5A3A" />
-    <meta name="description" content="Trò chơi giải trí – vàng ảo không có giá trị quy đổi." />
+    <meta name="theme-color" content="#1c1411" />
+    <meta
+      name="description"
+      content="Sảnh Bài Việt — chơi Tiến Lên Miền Nam với máy AI & bạn bè, Baccarat và Tài Xỉu 3D bằng vàng ảo giải trí sau giờ học. Không nạp tiền, không đổi thưởng."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="Sảnh Bài Việt" />
+    <meta property="og:title" content="Sảnh Bài Việt — Xả hơi sau giờ học" />
+    <meta
+      property="og:description"
+      content="Tiến Lên Miền Nam (máy AI 4 cấp, phòng bạn bè, huấn luyện viên), Baccarat 5 bảng cầu và Tài Xỉu 3D. 100% vàng ảo giải trí, không nạp rút."
+    />
+    <meta property="og:image" content="./og-share.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Sảnh Bài Việt — Xả hơi sau giờ học" />
+    <meta name="twitter:description" content="Tiến Lên Miền Nam, Baccarat và Tài Xỉu 3D bằng vàng ảo giải trí." />
+    <meta name="twitter:image" content="./og-share.svg" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
-    <title>Chơi đánh bài cùng Hữu Luân — Tiến Lên, Baccarat &amp; Tài Xỉu 3D</title>
+    <title>Sảnh Bài Việt</title>
+    <script>
+      // Áp giao diện sáng/tối và giảm chuyển động trước lần vẽ đầu để không chớp màu.
+      (function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('tlt.settings.v1') || '{}');
+          var t = s.theme === 'light' || s.theme === 'dark' ? s.theme : s.theme === 'system' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+          document.documentElement.dataset.theme = t;
+          if (s.reducedMotion) document.documentElement.dataset.motion = 'reduce';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -100,7 +100,7 @@ export interface RoomClientView {
   chat: RoomChatMessage[];
 }
 
-const PRESET_CODES = new Set(['TL1000', 'TL5000', 'TL200K', 'TL100K']);
+const PRESET_CODES = new Set(['TL1000', 'TL5000', 'TL20K', 'TL100K']);
 const BOT_NAMES = ['Cô Tư', 'Chú Sáu', 'Anh Ba', 'Chị Hai', 'Ông Bảy', 'Bé Năm'];
 
 function makeCode(): string {
@@ -138,10 +138,10 @@ export class TienLenRoomManager {
 
   private ensurePresets(): void {
     const presets: { code: string; title: string; bet: number; max: PlayerCount }[] = [
-      { code: 'TL1000', title: 'Bàn Tập Sự · Cược 1K', bet: 1_000, max: 4 },
-      { code: 'TL5000', title: 'Bàn Phổ Thông · Cược 5K', bet: 5_000, max: 4 },
-      { code: 'TL200K', title: 'Bàn Đại Gia · Cược 20K', bet: 20_000, max: 4 },
-      { code: 'TL100K', title: 'Bàn VIP Hữu Luân · Cược 100K', bet: 100_000, max: 4 },
+      { code: 'TL1000', title: 'Bàn Tập Sự', bet: 1_000, max: 4 },
+      { code: 'TL5000', title: 'Bàn Phổ Thông', bet: 5_000, max: 4 },
+      { code: 'TL20K', title: 'Bàn Đại Gia', bet: 20_000, max: 4 },
+      { code: 'TL100K', title: 'Bàn VIP Hoàng Kim', bet: 100_000, max: 4 },
     ];
     for (const p of presets) {
       if (!this.rooms.has(p.code)) {

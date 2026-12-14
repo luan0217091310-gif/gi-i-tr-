@@ -2,12 +2,16 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { wrap } from 'comlink';
 import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
 import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
 import '@fontsource/be-vietnam-pro/800.css';
+import '@fontsource-variable/phudu';
 import './index.css';
 import { type AiApi, setAiApi } from './ai/client';
 import './audio/sound';
 import { useAuth } from './auth/authStore';
+import { initRouter } from './store/appStore';
 import { App } from './ui/App';
 import { bootstrapSession } from './wallet/sessionController';
 
@@ -29,6 +33,8 @@ if (typeof Worker !== 'undefined') {
   }
 }
 
+// Đường dẫn #/… ↔ màn hình, nút Back của trình duyệt.
+initRouter();
 // Khôi phục phiên đang ở bàn (hoặc trả vàng về ví) trước khi vẽ giao diện.
 bootstrapSession();
 void useAuth.getState().hydrateFromServer();

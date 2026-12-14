@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="bg" cx="0.72" cy="0.42" r="0.72">
+      <stop offset="0" stop-color="#3a1912"/>
+      <stop offset="0.55" stop-color="#1e1512"/>
+      <stop offset="1" stop-color="#130d0b"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7d98e"/>
+      <stop offset="1" stop-color="#c99320"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect x="28" y="28" width="1144" height="574" rx="28" fill="none" stroke="url(#gold)" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Con dấu son -->
+  <rect x="76" y="76" width="60" height="60" rx="12" fill="#b5351e"/>
+  <rect x="83" y="83" width="46" height="46" rx="7" fill="none" stroke="#f2e9da" stroke-opacity="0.85" stroke-width="2"/>
+  <text x="106" y="116" text-anchor="middle" font-size="25" font-weight="800" fill="#f2e9da" font-family="system-ui, sans-serif">SB</text>
+  <text x="154" y="117" font-size="26" font-weight="700" fill="#f2e9da" font-family="system-ui, sans-serif">SẢNH BÀI VIỆT</text>
+
+  <!-- Tiêu đề chính -->
+  <text x="76" y="255" font-size="72" font-weight="800" fill="#f6efe2" font-family="system-ui, sans-serif">Xả hơi sau giờ học</text>
+  <text x="76" y="328" font-size="28" fill="#cbbfb2" font-family="system-ui, sans-serif">Tiến Lên Miền Nam · Baccarat · Tài Xỉu 3D</text>
+  <text x="76" y="370" font-size="24" fill="#a89b8d" font-family="system-ui, sans-serif">Chơi với máy AI, lập phòng cùng bạn bè, luyện cùng huấn luyện viên.</text>
+
+  <!-- Nhãn vàng ảo -->
+  <rect x="76" y="438" width="445" height="58" rx="29" fill="#2a1d18" stroke="url(#gold)" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="110" cy="467" r="14" fill="url(#gold)"/>
+  <text x="140" y="476" font-size="22" font-weight="700" fill="#f7d98e" font-family="system-ui, sans-serif">1.000.000 vàng ảo · Không quy đổi</text>
+
+  <!-- Minh họa 4 lá bài bên phải -->
+  <g transform="translate(780,145)">
+    <g transform="rotate(-12 60 110)">
+      <rect x="0" y="30" width="136" height="190" rx="14" fill="#fbfcfe" stroke="#cbd5e1" stroke-width="2"/>
+      <text x="20" y="72" font-size="38" font-weight="800" fill="#c81e1e" font-family="system-ui, sans-serif">2</text>
+      <text x="68" y="155" text-anchor="middle" font-size="68" fill="#c81e1e" font-family="system-ui, sans-serif">♥</text>
+    </g>
+    <g transform="translate(80,22) rotate(-2 68 95)">
+      <rect x="0" y="0" width="136" height="190" rx="14" fill="#fbfcfe" stroke="#cbd5e1" stroke-width="2"/>
+      <text x="20" y="44" font-size="38" font-weight="800" fill="#0f172a" font-family="system-ui, sans-serif">7</text>
+      <text x="68" y="130" text-anchor="middle" font-size="68" fill="#0f172a" font-family="system-ui, sans-serif">♠</text>
+    </g>
+    <g transform="translate(154,32) rotate(6 68 95)">
+      <rect x="0" y="0" width="136" height="190" rx="14" fill="#fbfcfe" stroke="#cbd5e1" stroke-width="2"/>
+      <text x="20" y="44" font-size="38" font-weight="800" fill="#c81e1e" font-family="system-ui, sans-serif">7</text>
+      <text x="68" y="130" text-anchor="middle" font-size="68" fill="#c81e1e" font-family="system-ui, sans-serif">♥</text>
+    </g>
+    <g transform="translate(195,-12) rotate(-7)">
+      <rect x="0" y="0" width="136" height="54" rx="10" fill="#2a120e" stroke="#e2553a" stroke-width="3.5"/>
+      <text x="68" y="38" text-anchor="middle" font-size="30" font-weight="900" fill="#ff846a" font-family="system-ui, sans-serif">CHẶT!</text>
+    </g>
+  </g>
+
+  <text x="76" y="566" font-size="18" fill="#8a7e72" font-family="system-ui, sans-serif">Trò chơi giải trí – vàng ảo không có giá trị quy đổi.</text>
+</svg>

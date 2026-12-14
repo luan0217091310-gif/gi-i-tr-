@@ -12,7 +12,8 @@ import { useLearning } from '../../store/learningStore';
 import { useSettings } from '../../store/settingsStore';
 import { CardFace } from '../components/Card';
 import { Confetti } from '../components/Confetti';
-import { DISCLAIMER } from '../components/Dialog';
+import { AppShell, PageTitle } from '../kit/AppShell';
+import { Icon } from '../kit/Icon';
 
 const PUZZLES = puzzlesData as PuzzleDef[];
 
@@ -106,39 +107,31 @@ export function PuzzlesScreen() {
   const top = state ? currentTop(state) : null;
 
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-amber-300/20 bg-black/40 px-3 py-2 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="btn-secondary min-h-[44px] rounded-full px-4 font-bold"
-            onClick={() => (active ? setActive(null) : go('lobby'))}
-          >
-            {active ? '← Danh sách thế bài' : '← Sảnh'}
+    <AppShell active="play">
+      <PageTitle
+        title={active ? `${active.id}: ${active.title}` : 'Thế bài tàn cuộc'}
+        lead={active ? undefined : `${PUZZLES.length} thế bài tàn cuộc để luyện tính nước. Đã giải ${solvedIds.length}/${PUZZLES.length}.`}
+        actions={
+          <button type="button" className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold" onClick={() => (active ? setActive(null) : go('lobby'))}>
+            <Icon name="back" size={18} />
+            {active ? 'Danh sách thế bài' : 'Về sảnh'}
           </button>
-          <h1 className="text-lg font-extrabold text-amber-300 sm:text-xl">
-            {active ? `${active.id}: ${active.title}` : `Thế bài tàn cuộc (${PUZZLES.length} thế)`}
-          </h1>
-        </div>
-        <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-bold text-emerald-300">
-          Đã giải {solvedIds.length}/{PUZZLES.length}
-        </span>
-      </header>
-
-      <main className="mx-auto max-w-5xl px-3 py-4">
+        }
+      />
+      <div>
         {!active || !state ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-400/30 bg-black/30 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ngoc/60 bg-then-2 p-3.5">
               <div className="min-w-[200px] flex-1">
                 <div className="mb-1 flex items-center justify-between text-xs font-bold">
-                  <span className="text-amber-200">Tiến độ giải thế bài</span>
-                  <span className="text-emerald-300">
+                  <span className="text-[#f7d98e]">Tiến độ giải thế bài</span>
+                  <span className="text-ngoc-sang">
                     {solvedIds.length}/{PUZZLES.length} thế ({Math.round((solvedIds.length / PUZZLES.length) * 100)}%)
                   </span>
                 </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
+                <div className="h-2.5 overflow-hidden rounded-full bg-then-3">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all"
+                    className="h-full rounded-full bg-vang transition-all"
                     style={{ width: `${(solvedIds.length / PUZZLES.length) * 100}%` }}
                   />
                 </div>
@@ -156,7 +149,7 @@ export function PuzzlesScreen() {
                     type="button"
                     onClick={() => setFilter(val)}
                     className={`min-h-[34px] rounded-lg px-2.5 text-xs font-bold transition ${
-                      filter === val ? 'bg-amber-400 text-amber-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                      filter === val ? 'bg-vang text-then' : 'bg-then-3 text-trung/90 hover:bg-then-4'
                     }`}
                   >
                     {label}
@@ -172,18 +165,18 @@ export function PuzzlesScreen() {
                     key={p.id}
                     type="button"
                     onClick={() => openPuzzle(p)}
-                    className={`flex flex-col rounded-2xl border p-3.5 text-left transition ${isSolved ? 'border-emerald-400/45 bg-emerald-950/30 hover:bg-emerald-950/45' : 'border-amber-300/25 bg-black/30 hover:border-amber-300/60 hover:bg-black/45'}`}
+                    className={`flex flex-col rounded-2xl border p-3.5 text-left transition ${isSolved ? 'border-ngoc/60 bg-ngoc/10 hover:bg-ngoc/15' : 'border-vang/35 bg-then-2 hover:border-vang/60 hover:bg-then'}`}
                   >
                     <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                      <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-bold text-amber-300">{p.id} · {'★'.repeat(p.difficulty)}</span>
+                      <span className="rounded-full bg-vang/15 px-2 py-0.5 font-bold text-vang">{p.id} · {'★'.repeat(p.difficulty)}</span>
                       {isSolved ? (
-                        <span className="font-bold text-emerald-300">✓ Đã giải</span>
+                        <span className="font-bold text-ngoc-sang">✓ Đã giải</span>
                       ) : (
-                        <span className="text-slate-400">{THEME_LABELS[p.theme] ?? p.theme}</span>
+                        <span className="text-tro">{THEME_LABELS[p.theme] ?? p.theme}</span>
                       )}
                     </div>
-                    <div className="text-base font-extrabold text-white">{p.title}</div>
-                    <div className="mt-1 text-xs text-slate-300">
+                    <div className="text-base font-bold text-trung">{p.title}</div>
+                    <div className="mt-1 text-xs text-tro">
                       Mục tiêu: {p.goal} · Tay bạn: {p.hands.me?.length ?? 0} lá
                     </div>
                   </button>
@@ -194,10 +187,10 @@ export function PuzzlesScreen() {
         ) : (
           <div className="space-y-3">
             {won && <Confetti count={24} />}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-black/35 px-4 py-2.5 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-then-2 px-4 py-2.5 text-sm">
               <div>
-                <span className="font-bold text-amber-300">Mục tiêu: {active.goal}</span>
-                <span className="ml-2 text-slate-300">· Mở toàn bộ bài — mọi đối thủ hợp sức chặn bạn.</span>
+                <span className="font-bold text-vang">Mục tiêu: {active.goal}</span>
+                <span className="ml-2 text-tro">· Mở toàn bộ bài — mọi đối thủ hợp sức chặn bạn.</span>
               </div>
               <div className="flex gap-2">
                 <button type="button" onClick={() => openPuzzle(active)} className="btn-secondary min-h-[38px] rounded-xl px-3 text-xs font-bold">
@@ -214,11 +207,11 @@ export function PuzzlesScreen() {
               {/* 3 đối thủ */}
               <div className="grid gap-3 sm:grid-cols-3">
                 {[1, 2, 3].map((p) => (
-                  <div key={p} className="rounded-2xl bg-black/40 p-2.5">
+                  <div key={p} className="rounded-2xl bg-then p-2.5">
                     <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
-                      <span className="text-amber-200">{SEAT_NAMES[p]}</span>
-                      {state.trick.passed[p] && <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] text-slate-200">đã bỏ</span>}
-                      {state.hands[p].length === 0 && <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px]">Hết</span>}
+                      <span className="text-[#f7d98e]">{SEAT_NAMES[p]}</span>
+                      {state.trick.passed[p] && <span className="rounded bg-then-4 px-1.5 py-0.5 text-[10px] text-trung/90">đã bỏ</span>}
+                      {state.hands[p].length === 0 && <span className="rounded bg-ngoc px-1.5 py-0.5 text-[10px]">Hết</span>}
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {state.hands[p].map((c) => (
@@ -226,17 +219,17 @@ export function PuzzlesScreen() {
                           <CardFace card={c} fourColor={fourColor} />
                         </div>
                       ))}
-                      {state.hands[p].length === 0 && <span className="text-xs text-white/40">Không còn bài</span>}
+                      {state.hands[p].length === 0 && <span className="text-xs text-trung/40">Không còn bài</span>}
                     </div>
                   </div>
                 ))}
               </div>
 
               {/* Giữa bàn */}
-              <div className="flex min-h-[96px] flex-col items-center justify-center rounded-2xl bg-black/25 p-3">
+              <div className="flex min-h-[96px] flex-col items-center justify-center rounded-2xl bg-then-2 p-3">
                 {top ? (
                   <>
-                    <div className="mb-1 text-xs font-semibold text-amber-200">
+                    <div className="mb-1 text-xs font-semibold text-[#f7d98e]">
                       Trên bàn ({SEAT_NAMES[top.player]} đánh):
                     </div>
                     <div className="flex gap-1">
@@ -248,20 +241,20 @@ export function PuzzlesScreen() {
                     </div>
                   </>
                 ) : (
-                  <div className="text-sm font-semibold text-emerald-100/80">Bạn đang dẫn vòng — đánh tự do!</div>
+                  <div className="text-sm font-semibold text-ngoc-sang/80">Bạn đang dẫn vòng — đánh tự do!</div>
                 )}
               </div>
 
               {/* Bài của bạn */}
-              <div className="rounded-2xl bg-black/35 p-3 space-y-3">
+              <div className="rounded-2xl bg-then-2 p-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-amber-300">Bài của bạn ({state.hands[0].length} lá)</span>
+                  <span className="font-bold text-vang">Bài của bạn ({state.hands[0].length} lá)</span>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       disabled={won || !top}
                       onClick={() => playMove({ type: 'pass' })}
-                      className="btn-danger min-h-[42px] rounded-xl px-4 text-sm font-extrabold disabled:opacity-40"
+                      className="btn-danger min-h-[42px] rounded-xl px-4 text-sm font-bold disabled:opacity-40"
                     >
                       Bỏ lượt
                     </button>
@@ -269,7 +262,7 @@ export function PuzzlesScreen() {
                       type="button"
                       disabled={won || selected.length === 0}
                       onClick={() => playMove({ type: 'play', cards: sortCards(selected) })}
-                      className="btn-primary min-h-[42px] rounded-xl px-5 text-sm font-extrabold disabled:opacity-40"
+                      className="btn-primary min-h-[42px] rounded-xl px-5 text-sm font-bold disabled:opacity-40"
                     >
                       Đánh
                     </button>
@@ -284,7 +277,7 @@ export function PuzzlesScreen() {
                         type="button"
                         disabled={won}
                         onClick={() => toggleCard(c)}
-                        className={`h-24 w-[68px] rounded-lg transition ${sel ? '-translate-y-2 ring-2 ring-amber-300 shadow-lg' : 'hover:-translate-y-1'}`}
+                        className={`h-24 w-[68px] rounded-lg transition ${sel ? '-translate-y-2 ring-2 ring-vang/70 shadow-lg' : 'hover:-translate-y-1'}`}
                       >
                         <CardFace card={c} fourColor={fourColor} />
                       </button>
@@ -295,10 +288,10 @@ export function PuzzlesScreen() {
             </div>
 
             {feedback && (
-              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 text-sm font-semibold ${feedback.ok ? 'border-emerald-400/50 bg-emerald-950/60 text-emerald-100' : 'border-red-400/50 bg-red-950/60 text-red-100'}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 text-sm font-semibold ${feedback.ok ? 'border-ngoc/60 bg-ngoc/15 text-ngoc-sang' : 'border-son-sang/60 bg-son/20 text-son-sang'}`}>
                 <span>{feedback.text}</span>
                 {won && nextPuzzle && (
-                  <button type="button" onClick={() => openPuzzle(nextPuzzle)} className="btn-primary min-h-[38px] rounded-xl px-4 text-xs font-extrabold">
+                  <button type="button" onClick={() => openPuzzle(nextPuzzle)} className="btn-primary min-h-[38px] rounded-xl px-4 text-xs font-bold">
                     Sang {nextPuzzle.id} →
                   </button>
                 )}
@@ -306,16 +299,16 @@ export function PuzzlesScreen() {
             )}
 
             {showSolution && solution && (
-              <div className="rounded-2xl border border-amber-300/40 bg-black/45 p-4 text-sm space-y-2">
-                <div className="font-extrabold text-amber-300">Đáp án từ Solver Minimax</div>
-                <p className="text-slate-200">{active.explanation}</p>
-                <div className="rounded-xl bg-white/5 p-2.5 text-xs space-y-1">
-                  <div className="font-bold text-amber-200">Các nước mở đầu thắng:</div>
+              <div className="rounded-2xl border border-vang/35 bg-then p-4 text-sm space-y-2">
+                <div className="font-bold text-vang">Đáp án từ Solver Minimax</div>
+                <p className="text-trung/90">{active.explanation}</p>
+                <div className="rounded-xl bg-then p-2.5 text-xs space-y-1">
+                  <div className="font-bold text-[#f7d98e]">Các nước mở đầu thắng:</div>
                   <div>
                     {solution.winningMoves.map((m) => describeMove(m, m.type === 'play' ? parseCombo(m.cards) : null)).join(' · ')}
                   </div>
-                  <div className="pt-1 font-bold text-amber-200">Ví dụ chuỗi về Nhất:</div>
-                  <div className="text-slate-300">
+                  <div className="pt-1 font-bold text-[#f7d98e]">Ví dụ chuỗi về Nhất:</div>
+                  <div className="text-tro">
                     {solution.solutionLine
                       .map((s) => `${SEAT_NAMES[s.player]} ${describeMove(s.move, s.move.type === 'play' ? parseCombo(s.move.cards) : null)}`)
                       .join(' → ')}
@@ -325,8 +318,7 @@ export function PuzzlesScreen() {
             )}
           </div>
         )}
-        <footer className="mt-6 pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

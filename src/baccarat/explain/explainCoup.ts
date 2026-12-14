@@ -106,7 +106,7 @@ export function explainCoup(c: Coup, tableType: TableType, settlement?: Settleme
     c.winner === 'P' ? `Con thắng ${c.playerTotal}–${c.bankerTotal}` : c.winner === 'B' ? `Cái thắng ${c.bankerTotal}–${c.playerTotal}` : `Hòa ${c.playerTotal}–${c.bankerTotal}`;
 
   return {
-    headline: c.natural ? `${headline} (Natural)` : headline,
+    headline: c.natural ? `${headline}, bài tự nhiên` : headline,
     shortLine: `${shortParts.join(' · ')} → ${headline}`,
     steps,
     betNotes,

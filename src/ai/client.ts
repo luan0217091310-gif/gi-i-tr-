@@ -16,10 +16,10 @@ let direct: AiApi | null = null;
 
 async function directApi(): Promise<AiApi> {
   if (!direct) {
-    const [mod, mc] = await Promise.all([import('./index'), import('./montecarlo')]);
+    const mod = await import('./index');
     direct = {
       decide: async (view, profile, opts) => mod.decide(view, profile, opts),
-      evaluate: async (view, moves, opts) => mc.evaluateMoves(view, moves, opts),
+      evaluate: async (view, moves, opts) => mod.evaluateMoves(view, moves, opts),
     };
   }
   return direct;

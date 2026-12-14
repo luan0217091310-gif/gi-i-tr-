@@ -1,33 +1,38 @@
-import { useEffect, useState } from 'react';
-import { type BackendStatus, getBackendStatus, subscribeBackendStatus } from '../api/client';
+import { useRef, useState } from 'react';
 import { useAuth } from '../auth/authStore';
-import { LESSONS } from '../coach/lessons/lessons';
-import puzzlesData from '../coach/puzzles/puzzles.json';
 import { parseCard } from '../engine/cards';
-import { APP_BRAND } from '../shared/vip';
 import { useApp } from '../store/appStore';
-import { useLearning } from '../store/learningStore';
 import { Dice3D } from '../taixiu/ui/Dice3D';
-import { Avatar } from '../ui/components/Avatar';
 import { CardFace } from '../ui/components/Card';
-import { DISCLAIMER } from '../ui/components/Dialog';
 import { formatGold } from '../ui/format';
+import { AppShell } from '../ui/kit/AppShell';
+import { Icon } from '../ui/kit/Icon';
+import { ActiveSessionBanner } from '../wallet/ActiveSessionBanner';
 import { enterBaccarat, enterTienLen } from '../wallet/sessionController';
 import { WALLET_CONFIG } from '../wallet/wallet.config';
 import { canClaimFree, totalGold } from '../wallet/walletLogic';
 import { useWallet } from '../wallet/walletStore';
 import { BaccaratSetup } from './BaccaratSetup';
-import { GameCard } from './GameCard';
 import { TienLenSetup } from './TienLenSetup';
 
-function FanArt({ cards }: { cards: string[] }) {
+/**
+ * Quạt bài minh hoạ, căn giữa khung. Độ xoè và độ nghiêng lấy từ biến CSS --sp / --tl của khung cha
+ * (màn hẹp xoè ít hơn) để lá ngoài cùng không bao giờ chạm mép khay.
+ */
+function Fan({ cards }: { cards: string[] }) {
+  const mid = (cards.length - 1) / 2;
   return (
     <div className="relative h-full w-full">
       {cards.map((c, i) => (
         <div
           key={c}
-          className="absolute bottom-0 h-[78%] w-[46%] drop-shadow-lg"
-          style={{ left: `${8 + i * 16}%`, transform: `rotate(${(i - (cards.length - 1) / 2) * 12}deg)`, transformOrigin: 'bottom center' }}
+          className="absolute bottom-0 aspect-[5/7] h-[88%] drop-shadow-[0_10px_14px_rgba(0,0,0,0.5)]"
+          style={{
+            left: `calc(50% + ${i - mid} * var(--sp, 13%))`,
+            translate: '-50% 0',
+            transform: `rotate(calc(${i - mid} * var(--tl, 8deg)))`,
+            transformOrigin: '50% 100%',
+          }}
         >
           <CardFace card={parseCard(c)} />
         </div>
@@ -36,229 +41,129 @@ function FanArt({ cards }: { cards: string[] }) {
   );
 }
 
-export function ChipIcon({ color = '#c81e1e', label }: { color?: string; label?: string }) {
-  return (
-    <svg viewBox="0 0 100 100" className="h-full w-full">
-      <circle cx="50" cy="50" r="47" fill={color} stroke="#111" strokeWidth="2" />
-      {Array.from({ length: 8 }).map((_, i) => (
-        <rect key={i} x="45" y="4" width="10" height="16" rx="2" fill="#fff" transform={`rotate(${i * 45} 50 50)`} />
-      ))}
-      <circle cx="50" cy="50" r="30" fill="none" stroke="#fff" strokeWidth="3" strokeDasharray="6 5" />
-      {label && (
-        <text x="50" y="58" textAnchor="middle" fontSize="24" fontWeight="800" fill="#fff">
-          {label}
-        </text>
-      )}
-    </svg>
-  );
-}
-
 export function Lobby() {
   const go = useApp((s) => s.go);
-  const auth = useAuth();
+  const user = useAuth((a) => a.user);
   const wallet = useWallet();
-  const learning = useLearning();
   const [setup, setSetup] = useState<null | 'quick' | 'practice'>(null);
   const [bacSetup, setBacSetup] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [backend, setBackend] = useState<BackendStatus>(getBackendStatus);
-  const free = !auth.user && canClaimFree(wallet);
-
-  useEffect(() => subscribeBackendStatus(setBackend), []);
-
-  const shownBalance = auth.user ? auth.user.balance : wallet.balance;
+  const [nudge, setNudge] = useState(0);
+  const bannerRef = useRef<HTMLDivElement>(null);
+  const free = !user && canClaimFree(wallet);
+  /** Còn bàn tự chơi đang dở thì chưa mở bàn mới: nhắc thanh phiên dở ở đầu trang thay vì báo lỗi. */
+  const needFreeTable = (open: () => void) => {
+    if (!useWallet.getState().session) {
+      open();
+      return;
+    }
+    setNudge((n) => n + 1);
+    requestAnimationFrame(() => {
+      bannerRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      bannerRef.current?.focus({ preventScroll: true });
+    });
+  };
+  const greeting = user ? `Chào ${user.displayName}` : 'Hôm nay chơi gì?';
 
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      {/* Thanh trên */}
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/20 bg-black/45 px-3 py-2 backdrop-blur sm:px-6">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => go('landing')} className="h-10 w-10 shrink-0" title="Về trang giới thiệu">
-            <img src="./icon.svg" alt={APP_BRAND} className="h-full w-full" />
+    <AppShell active="play">
+      <h1 className="mb-6 font-display text-[34px] font-bold leading-tight text-trung sm:text-[42px]">{greeting}</h1>
+
+      <ActiveSessionBanner ref={bannerRef} nudge={nudge} />
+
+      {free && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vang/35 bg-vang/[0.07] px-5 py-4">
+          <p className="text-[15px] text-trung">
+            Ví còn {formatGold(totalGold(wallet))} vàng, dưới mức {formatGold(WALLET_CONFIG.freeThreshold)}. Bạn có thể nhận thêm để chơi tiếp.
+          </p>
+          <button type="button" className="btn-primary min-h-[48px] rounded-xl px-5 font-bold" onClick={() => wallet.claimFree()}>
+            Nhận {formatGold(WALLET_CONFIG.freeGrant)} vàng ảo
           </button>
-          <div className="leading-tight">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-base font-extrabold text-amber-300 sm:text-lg">{APP_BRAND}</span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  backend === 'connected'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : backend === 'offline'
-                      ? 'bg-rose-500/25 text-rose-200'
-                      : 'bg-amber-400/20 text-amber-200'
-                }`}
-              >
-                {backend === 'connected' ? '● Backend đã kết nối' : backend === 'offline' ? '○ Ngoại tuyến (chỉ chơi máy)' : '… Đang kết nối'}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-300">Chơi với máy · Chơi với bạn · Học chiến thuật</div>
-          </div>
         </div>
+      )}
+      {err && (
+        <p role="alert" className="mb-6 rounded-xl border border-son-sang/50 bg-son/15 px-4 py-3 text-[15px]">
+          {err}
+        </p>
+      )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-amber-300/50 bg-black/50 px-3" title="Số dư ví vàng ảo">
-            <span className="text-[11px] text-slate-300">Ví</span>
-            <b className="text-sm text-amber-300 sm:text-base">{formatGold(shownBalance)}</b>
+      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+        {/* Tiến Lên — khay chính */}
+        <section className="tray khay-van flex min-h-[420px] flex-col overflow-hidden p-6 sm:p-8" aria-labelledby="g-tl">
+          <div className="relative mx-auto h-36 w-full max-w-[340px] [--sp:10.5%] [--tl:7deg] sm:h-52 sm:[--sp:12.5%] sm:[--tl:8deg]">
+            <Fan cards={['3S', '8C', 'JD', 'AH', '2H']} />
           </div>
-
-          <button type="button" className="btn-primary min-h-[40px] rounded-full px-3 text-xs font-extrabold" onClick={() => go('rewards')}>
-            Ưu đãi 5M/ngày
-          </button>
-          <button type="button" className="btn-secondary min-h-[40px] rounded-full px-3 text-xs font-bold" onClick={() => go('leaderboard')}>
-            BXH VIP
-          </button>
-          <button type="button" className="btn-secondary min-h-[40px] rounded-full px-3 text-xs font-bold" onClick={() => go('wallet')}>
-            Ví &amp; Sổ GD
-          </button>
-          <button type="button" className="btn-secondary min-h-[40px] rounded-full px-3 text-xs font-bold" onClick={() => go('stats')}>
-            Thống kê
-          </button>
-          <button type="button" className="btn-secondary min-h-[40px] rounded-full px-3 text-xs font-bold" onClick={() => go('settings')}>
-            Cài đặt
-          </button>
-
-          {auth.user ? (
-            <button
-              type="button"
-              onClick={() => go('profile')}
-              className="flex min-h-[40px] items-center gap-1.5 rounded-full border border-amber-300/45 bg-black/55 px-2.5 text-xs font-bold hover:bg-black/75"
-              title="Hồ sơ, chỉnh Avatar & Cấp VIP"
-            >
-              <span className="h-7 w-7 overflow-hidden rounded-full ring-2" style={{ ['--tw-ring-color' as string]: auth.user.vipRing }}>
-                {auth.user.avatarImage ? <img src={auth.user.avatarImage} alt="" className="h-full w-full object-cover" /> : <Avatar variant={auth.user.avatarVariant} human />}
-              </span>
-              <span className="hidden md:inline">{auth.user.displayName}</span>
-              <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-200">VIP {auth.user.vipLevel}</span>
-            </button>
-          ) : (
-            <button type="button" onClick={() => auth.openAuth('login')} className="btn-secondary min-h-[40px] rounded-full border-amber-300/60 px-3 text-xs font-extrabold text-amber-200">
-              Đăng nhập
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-3 py-4 sm:px-6">
-        {free && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300/50 bg-amber-400/10 p-3">
-            <span className="text-sm">
-              Ví khách còn dưới {formatGold(WALLET_CONFIG.freeThreshold)} vàng ({formatGold(totalGold(wallet))}).
-            </span>
-            <button type="button" className="btn-primary min-h-[42px] rounded-xl px-4 text-xs font-extrabold" onClick={() => wallet.claimFree()}>
-              Nhận {formatGold(WALLET_CONFIG.freeGrant)} vàng ảo miễn phí
-            </button>
-          </div>
-        )}
-        {err && <div className="mb-3 rounded-xl bg-red-900/60 px-3 py-2 text-sm">{err}</div>}
-
-        {/* Góc học tập & phân tách Chơi với bạn / Học chơi */}
-        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-black/35 px-4 py-3">
-          <div className="space-y-0.5">
-            <div className="text-sm font-extrabold text-amber-300">Góc học tập &amp; Huấn luyện AI</div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-300">
-              <span>Bài học Tiến Lên: <b className="text-emerald-300">{learning.lessonsDone.length}/{LESSONS.length}</b></span>
-              <span>Thế bài tàn cuộc: <b className="text-emerald-300">{learning.puzzlesSolved.length}/{puzzlesData.length}</b></span>
-              <span>Ván Baccarat đã phân tích: <b className="text-amber-200">{learning.baccaratCoupsStudied}</b></span>
+          <div className="mt-auto pt-8">
+            <h2 id="g-tl" className="font-display text-[40px] font-extrabold leading-none text-trung">
+              Tiến Lên Miền Nam
+            </h2>
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-trung/80">Mười ba lá, đủ luật chặt heo, chặt chồng, thối, cóng. Máy có bốn cấp từ Tập sự tới Cao thủ.</p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => needFreeTable(() => setSetup('quick'))} className="btn-primary min-h-[50px] rounded-xl px-6 text-[16px] font-bold">
+                Chơi với máy
+              </button>
+              <button type="button" onClick={() => go('tienlen-rooms')} className="btn-secondary min-h-[50px] rounded-xl px-5 text-[15px] font-semibold">
+                <Icon name="users" size={18} />
+                Phòng với bạn bè
+              </button>
+              <button type="button" onClick={() => needFreeTable(() => setSetup('practice'))} className="btn-ghost min-h-[50px] rounded-xl px-4 text-[15px] font-semibold text-trung/85">
+                <Icon name="lightbulb" size={18} />
+                Luyện có huấn luyện viên
+              </button>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setSetup('practice')} className="btn-secondary min-h-[38px] rounded-xl px-3 text-xs font-bold">
-              Luyện Tiến Lên HLV
-            </button>
-            <button type="button" onClick={() => go('lessons')} className="btn-secondary min-h-[38px] rounded-xl px-3 text-xs font-bold">
-              10 Bài học
-            </button>
-            <button type="button" onClick={() => go('puzzles')} className="btn-secondary min-h-[38px] rounded-xl px-3 text-xs font-bold">
-              16 Thế bài
-            </button>
           </div>
         </section>
 
-        {/* 3 Game chính */}
-        <div className="grid gap-4 lg:grid-cols-3">
-          <GameCard
-            title="Tiến Lên Miền Nam"
-            subtitle="Chơi với máy 4 cấp · Chơi Online cùng bạn bè"
-            accent="green"
-            art={<FanArt cards={['3S', '7H', 'QD', '2H']} />}
-            rules={[
-              '4 người, mỗi người 13 lá; ai hết bài trước về Nhất.',
-              'Chơi nhanh với máy AI, luyện cùng HLV, hoặc tạo phòng mã 6 ký tự đấu với bạn bè.',
-              'Đủ luật chặt, chặt chồng, tới trắng, cóng, thối & xem lại ván.',
-            ]}
-            playLabel="Vào Phòng / Chơi Online"
-            onPlay={() => go('tienlen-rooms')}
-            extra={
-              <>
-                <button type="button" className="btn-secondary min-h-[42px] flex-1 rounded-xl px-3 text-xs font-bold" onClick={() => setSetup('quick')}>
-                  Chơi nhanh với Máy
-                </button>
-                <button type="button" className="btn-secondary min-h-[42px] flex-1 rounded-xl px-3 text-xs font-bold" onClick={() => setSetup('practice')}>
-                  Luyện tập HLV
-                </button>
-              </>
-            }
-          />
-
-          <GameCard
-            title="Baccarat Live"
-            subtitle="4 bàn chung cầu 50 ván · 5 Bảng cầu + Học luật"
-            accent="red"
-            art={
-              <div className="relative h-full w-full">
-                <div className="absolute left-0 top-0 h-[80%] w-[44%] -rotate-6 drop-shadow-lg">
-                  <CardFace card={parseCard('9H')} />
-                </div>
-                <div className="absolute left-[30%] top-[6%] h-[80%] w-[44%] rotate-6 drop-shadow-lg">
-                  <CardFace card={parseCard('KS')} />
-                </div>
-                <div className="absolute bottom-0 right-0 h-[42%] w-[36%]">
-                  <ChipIcon color="#1d4ed8" />
-                </div>
+        <div className="grid gap-5">
+          {/* Baccarat */}
+          <section className="surface flex items-center gap-5 overflow-hidden p-5 sm:p-6" aria-labelledby="g-bac">
+            <div className="relative h-28 w-24 shrink-0">
+              <div className="absolute left-0 top-1 aspect-[5/7] h-[86%] -rotate-6 drop-shadow-lg">
+                <CardFace card={parseCard('9H')} />
               </div>
-            }
-            rules={[
-              'Bàn Live đồng bộ 15s đặt cược → 20s tự lật lá (hết giờ tự mở), 50 ván/cầu.',
-              'Có cả Bàn Học Tập riêng (shoe 8 bộ giữ nguyên luật lá cắt, giải thích từng ván).',
-              'Đủ 5 bảng cầu & mô phỏng Hỏi Cái / Hỏi Con, chip 5K → 500K + Tất tay.',
-            ]}
-            playLabel="Chọn bàn Baccarat Live"
-            onPlay={() => go('baccarat-rooms')}
-            extra={
-              <button type="button" className="btn-secondary min-h-[42px] w-full rounded-xl px-3 text-xs font-bold" onClick={() => setBacSetup(true)}>
-                Mở nhanh Bàn Học Tập (Solo 8 bộ)
-              </button>
-            }
-          />
-
-          <GameCard
-            title="Tài Xỉu Xúc Xắc 3D"
-            subtitle="Lắc bát 3D · Kéo mở bát 20s · Cầu 50 phiên"
-            accent="green"
-            art={
-              <div className="flex h-full w-full items-center justify-center gap-1.5">
-                <Dice3D value={6} size={44} tilt={-10} />
-                <Dice3D value={4} size={46} tilt={6} />
-                <Dice3D value={1} size={44} tilt={-5} />
+              <div className="absolute left-7 top-3 aspect-[5/7] h-[86%] rotate-6 drop-shadow-lg">
+                <CardFace card={parseCard('KS')} />
               </div>
-            }
-            rules={[
-              '3 bàn Live chạy liên tục: 15s nhận cược → 3s lắc bát → 20s kéo mở bát trực quan.',
-              'Hết 20s bát tự động mở ra, khớp kết quả server, tạo cầu mới mỗi 50 phiên.',
-              'Đủ cửa Tài/Xỉu, Chẵn/Lẻ, Bão 30:1, Tổng 4–17, Mặt 1–6 & Tất tay.',
-            ]}
-            playLabel="Chọn bàn Tài Xỉu 3D"
-            onPlay={() => go('taixiu-rooms')}
-            extra={
-              <button type="button" className="btn-secondary min-h-[42px] w-full rounded-xl px-3 text-xs font-bold" onClick={() => go('taixiu-live', 'tx-classic')}>
-                Vào nhanh Bàn Cổ Điển
-              </button>
-            }
-          />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 id="g-bac" className="font-display text-[30px] font-bold leading-none text-trung">
+                Baccarat
+              </h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-tro">Bốn bàn chung cầu, hoặc bàn học tự chia có giải thích từng ván.</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" onClick={() => go('baccarat-rooms')} className="btn-primary min-h-[46px] rounded-xl px-5 font-bold">
+                  Chọn bàn
+                </button>
+                <button type="button" onClick={() => needFreeTable(() => setBacSetup(true))} className="btn-ghost min-h-[46px] rounded-xl px-3 text-[14px] font-semibold text-trung/85">
+                  Bàn học
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Tài Xỉu */}
+          <section className="surface flex items-center gap-5 overflow-hidden p-5 sm:p-6" aria-labelledby="g-tx">
+            <div className="flex h-28 w-24 shrink-0 flex-wrap content-center items-center justify-center gap-1.5">
+              <Dice3D value={6} size={36} />
+              <Dice3D value={3} size={36} tilt={-8} />
+              <Dice3D value={5} size={36} tilt={6} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 id="g-tx" className="font-display text-[30px] font-bold leading-none text-trung">
+                Tài Xỉu
+              </h2>
+              <p className="mt-2 text-[14px] leading-relaxed text-tro">Ba viên xúc xắc trong bát. Kéo nắp bát để tự mở kết quả.</p>
+              <div className="mt-4">
+                <button type="button" onClick={() => go('taixiu-rooms')} className="btn-primary min-h-[46px] rounded-xl px-5 font-bold">
+                  Chọn bàn
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
+      </div>
 
-        <footer className="mt-6 pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
+      {/* Học */}
 
       {bacSetup && (
         <BaccaratSetup
@@ -292,6 +197,6 @@ export function Lobby() {
           }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }

@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
+import { Dialog } from '../ui/components/Dialog';
 import { formatGold, parseGoldInput, shortGold } from '../ui/format';
+import { CoinMark } from '../ui/kit/Icon';
 import { WALLET_CONFIG } from './wallet.config';
 
 interface Props {
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** "Mang bao nhiêu vàng vào bàn?" — chọn nhanh, nhập tự do (tự thêm dấu chấm), thanh trượt. */
-export function BuyInDialog({ title = 'Mang bao nhiêu vàng vào bàn?', balance, minimum, initial, extra, confirmLabel = 'Vào bàn', onConfirm, onCancel }: Props) {
+export function BuyInDialog({ title = 'Mang vàng vào bàn', balance, minimum, initial, extra, confirmLabel = 'Vào bàn', onConfirm, onCancel }: Props) {
   const clampDefault = Math.min(balance, Math.max(minimum, initial ?? Math.min(balance, 200_000)));
   const [amount, setAmount] = useState(clampDefault);
   const [text, setText] = useState(formatGold(clampDefault));
@@ -35,45 +37,36 @@ export function BuyInDialog({ title = 'Mang bao nhiêu vàng vào bàn?', balanc
     setText(formatGold(c));
   };
 
-  const tooLow = amount < minimum;
-  const tooHigh = amount > balance;
   const notEnough = balance < minimum;
   const error = notEnough
-    ? `Ví chỉ có ${formatGold(balance)} vàng, chưa đủ mức tối thiểu ${formatGold(minimum)}.`
-    : tooLow
-      ? `Tối thiểu ${formatGold(minimum)} vàng.`
-      : tooHigh
-        ? 'Không được vượt số dư ví.'
+    ? `Ví có ${formatGold(balance)} vàng, chưa đủ mức tối thiểu ${formatGold(minimum)}.`
+    : amount < minimum
+      ? `Mang ít nhất ${formatGold(minimum)} vàng.`
+      : amount > balance
+        ? `Ví chỉ có ${formatGold(balance)} vàng.`
         : null;
+  const quick = [...WALLET_CONFIG.quickBuyIns.filter((q) => q >= minimum), balance];
+  const sliderMin = Math.min(minimum, balance);
+  const sliderMax = Math.max(balance, 1);
+  const sliderVal = Math.min(Math.max(amount, minimum), balance);
+  const pct = sliderMax > sliderMin ? ((sliderVal - sliderMin) / (sliderMax - sliderMin)) * 100 : 100;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-3" role="dialog" aria-modal="true">
-      <div className="panel max-h-[96vh] w-full max-w-md overflow-y-auto rounded-2xl p-4 text-white scroll-thin sm:p-5">
-        <h2 className="mb-3 text-center text-xl font-extrabold text-amber-300">{title}</h2>
-        {extra && <div className="mb-3">{extra}</div>}
-        <div className="mb-2 grid grid-cols-3 gap-2">
-          {WALLET_CONFIG.quickBuyIns.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={q > balance}
-              onClick={() => setBoth(q)}
-              className={`min-h-[44px] rounded-xl text-base font-bold ${amount === q ? 'btn-primary' : 'btn-secondary'}`}
-            >
-              {shortGold(q)}
-            </button>
-          ))}
-          <button type="button" onClick={() => setBoth(balance)} className={`min-h-[44px] rounded-xl text-base font-bold ${amount === balance ? 'btn-primary' : 'btn-secondary'}`}>
-            Tất cả
-          </button>
-        </div>
-        <label className="mb-1 block text-sm text-slate-300" htmlFor="buyin-input">
-          Số vàng mang vào
-        </label>
+    <Dialog title={title} onClose={onCancel}>
+      {extra && <div className="mb-5">{extra}</div>}
+
+      <label className="mb-2 block text-sm font-semibold text-trung" htmlFor="buyin-input">
+        Số vàng mang vào
+      </label>
+      <div className={`flex items-center gap-3 rounded-2xl border bg-then px-4 ${error ? 'border-son-sang' : 'border-vang/40 focus-within:border-vang'}`}>
+        <CoinMark size={26} />
         <input
           id="buyin-input"
           inputMode="numeric"
-          className="mb-3 min-h-[44px] w-full rounded-xl border border-amber-300/40 bg-black/40 px-3 text-right text-2xl font-bold text-amber-200 outline-none focus:border-amber-300"
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby="buyin-msg"
+          className="min-h-[64px] w-full bg-transparent text-right font-display text-[34px] font-bold tabular text-vang outline-none"
           value={text}
           onChange={(e) => {
             const v = parseGoldInput(e.target.value);
@@ -82,34 +75,64 @@ export function BuyInDialog({ title = 'Mang bao nhiêu vàng vào bàn?', balanc
           }}
           onBlur={() => setBoth(amount)}
         />
-        <input
-          type="range"
-          min={Math.min(minimum, balance)}
-          max={Math.max(balance, 1)}
-          step={1000}
-          value={Math.min(Math.max(amount, minimum), balance)}
-          onChange={(e) => setBoth(Number(e.target.value))}
-          className="mb-2 h-11 w-full accent-amber-400"
-          aria-label="Thanh trượt số vàng"
-        />
-        <div className="mb-1 flex justify-between text-sm text-slate-300">
-          <span>Tối thiểu: {formatGold(minimum)}</span>
-          <span>Ví: {formatGold(balance)}</span>
-        </div>
-        <div className="mb-3 text-center text-base">
-          Còn lại trong ví: <b className="text-amber-300">{formatGold(Math.max(0, balance - Math.min(amount, balance)))}</b> vàng
-        </div>
-        {error && <div className="mb-3 rounded-lg bg-red-900/50 px-3 py-2 text-center text-sm text-red-100">{error}</div>}
-        <div className="flex gap-2">
-          <button type="button" className="btn-secondary min-h-[48px] flex-1 rounded-xl text-lg font-bold" onClick={onCancel}>
-            Huỷ
-          </button>
-          <button type="button" className="btn-primary min-h-[48px] flex-[2] rounded-xl text-lg font-extrabold" disabled={!!error || amount <= 0} onClick={() => onConfirm(amount)}>
-            {confirmLabel}
-          </button>
-        </div>
-        <p className="mt-3 text-center text-xs text-white/50">Trò chơi giải trí – vàng ảo không có giá trị quy đổi.</p>
       </div>
-    </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {quick.map((q, i) => {
+          const isAll = i === quick.length - 1;
+          const on = amount === q;
+          return (
+            <button
+              key={isAll ? 'all' : q}
+              type="button"
+              disabled={q > balance || q < minimum}
+              onClick={() => setBoth(q)}
+              aria-pressed={on}
+              className={`min-h-[44px] min-w-[64px] flex-1 rounded-xl border px-3 text-[15px] font-semibold transition disabled:opacity-35 ${
+                on ? 'border-vang bg-vang/15 text-vang' : 'border-line/12 bg-then-3 text-trung hover:border-line/25'
+              }`}
+            >
+              {isAll ? 'Tất cả' : shortGold(q)}
+            </button>
+          );
+        })}
+      </div>
+
+      <input
+        type="range"
+        min={sliderMin}
+        max={sliderMax}
+        step={1000}
+        value={sliderVal}
+        onChange={(e) => setBoth(Number(e.target.value))}
+        className="range-vang mt-5 h-11 w-full"
+        style={{ ['--pct' as string]: `${pct}%` }}
+        aria-label="Kéo để chọn số vàng"
+      />
+
+      <dl className="mt-2 grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <dt className="text-tro">Tối thiểu</dt>
+          <dd className="font-semibold tabular text-trung">{formatGold(minimum)}</dd>
+        </div>
+        <div className="text-right">
+          <dt className="text-tro">Còn lại trong ví</dt>
+          <dd className="font-semibold tabular text-trung">{formatGold(Math.max(0, balance - Math.min(amount, balance)))}</dd>
+        </div>
+      </dl>
+
+      <p id="buyin-msg" role={error ? 'alert' : undefined} className={`mt-3 min-h-[20px] text-sm ${error ? 'font-medium text-son-sang' : 'text-tro'}`}>
+        {error ?? ' '}
+      </p>
+
+      <div className="mt-3 flex gap-2">
+        <button type="button" className="btn-secondary min-h-[52px] flex-1 rounded-xl text-base font-semibold" onClick={onCancel}>
+          Huỷ
+        </button>
+        <button type="button" className="btn-primary min-h-[52px] flex-[2] rounded-xl text-[17px] font-bold" disabled={!!error || amount <= 0} onClick={() => onConfirm(amount)}>
+          {confirmLabel}
+        </button>
+      </div>
+    </Dialog>
   );
 }

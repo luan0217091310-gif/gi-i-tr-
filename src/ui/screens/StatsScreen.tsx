@@ -1,135 +1,211 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { LedgerEntry } from '../../../server/auth';
 import { LEVEL_LABELS } from '../../ai/types';
+import { apiGetLedger } from '../../api/client';
+import { useAuth } from '../../auth/authStore';
 import { useApp } from '../../store/appStore';
 import { useStats } from '../../store/statsStore';
 import { GAME_NAMES, type GameId } from '../../wallet/wallet.config';
 import { summarize } from '../../wallet/walletHistory';
 import { useWallet } from '../../wallet/walletStore';
-import { DISCLAIMER } from '../components/Dialog';
-import { pct, shortGold } from '../format';
+import { pct } from '../format';
+import { AppShell, Gold, PageTitle } from '../kit/AppShell';
+import { Icon } from '../kit/Icon';
 
-/** Thống kê chi tiết Tiến Lên (kèm 20 ván gần nhất để xem lại) và tổng hợp Baccarat. */
+/** Lãi lỗ ở bàn chung trên server (Baccarat, Tài Xỉu): tiền trả về trừ tiền cược, lọc theo mã bàn ở đầu mã ván. */
+function liveProfit(ledger: LedgerEntry[], prefix: 'bac-' | 'tx-') {
+  const rows = ledger.filter((l) => (l.kind === 'live_bet' || l.kind === 'live_payout') && l.refId.startsWith(prefix));
+  const bets = rows.filter((l) => l.kind === 'live_bet');
+  const rounds = new Set(bets.map((l) => l.refId)).size;
+  const staked = -bets.reduce((s, l) => s + l.amount, 0);
+  const returned = rows.filter((l) => l.kind === 'live_payout').reduce((s, l) => s + l.amount, 0);
+  return { rounds, staked, profit: returned - staked };
+}
+
+function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl bg-then px-4 py-3">
+      <dt className="text-[13px] text-tro">{label}</dt>
+      <dd className="mt-1 font-display text-[22px] font-bold tabular text-trung">{children}</dd>
+    </div>
+  );
+}
+
+/** Thống kê lãi lỗ theo từng trò, kỹ năng Tiến Lên và các ván gần nhất. */
 export function StatsScreen() {
   const go = useApp((s) => s.go);
+  const user = useAuth((a) => a.user);
   const history = useWallet((w) => w.history);
   const { stats, records } = useStats();
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
+
+  useEffect(() => {
+    if (!user) {
+      setLedger([]);
+      return;
+    }
+    void apiGetLedger().then((r) => {
+      if (r.ok && r.data) setLedger(r.data.ledger);
+    });
+  }, [user?.id, user?.balance]);
+
+  const games = (['tienlen', 'baccarat', 'taixiu'] as GameId[]).map((g) => ({ g, s: summarize(history, g) }));
+  const live = useMemo(() => ({ bac: liveProfit(ledger, 'bac-'), tx: liveProfit(ledger, 'tx-') }), [ledger]);
+  const total = games.reduce((s, x) => s + x.s.profit, 0) + live.bac.profit + live.tx.profit;
 
   const winRate = stats.games ? stats.wins / stats.games : 0;
   const avgAccuracy = stats.accuracyGames ? Math.round(stats.accuracySum / stats.accuracyGames) : null;
   const mistakes = Object.entries(stats.mistakeCounts).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="h-full overflow-y-auto bg-[radial-gradient(ellipse_at_top,#12402d_0%,#071a12_70%)] scroll-thin">
-      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-amber-300/20 bg-black/40 px-3 py-2 backdrop-blur">
-        <button type="button" className="btn-secondary min-h-[44px] rounded-full px-4 font-bold" onClick={() => go('lobby')}>
-          ← Sảnh
-        </button>
-        <h1 className="text-xl font-extrabold text-amber-300">Thống kê</h1>
-      </header>
+    <AppShell active="me">
+      <PageTitle
+        title="Thống kê lãi lỗ"
+        lead="Tính trên vàng ảo. Phiên ở bàn riêng lưu trên máy này; ván ở bàn chung lấy từ sổ giao dịch của tài khoản."
+        actions={
+          <button type="button" onClick={() => go('wallet')} className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold">
+            <Icon name="history" size={18} />
+            Lịch sử đã chơi
+          </button>
+        }
+      />
 
-      <main className="mx-auto max-w-5xl space-y-4 px-3 py-4">
-        {/* Tổng hợp phiên ví theo 3 game */}
-        <div className="grid gap-4 md:grid-cols-3">
-          {(['tienlen', 'baccarat', 'taixiu'] as GameId[]).map((g) => {
-            const s = summarize(history, g);
-            return (
-              <section key={g} className="rounded-2xl bg-black/30 p-4 ring-1 ring-white/10">
-                <h2 className="mb-2 text-lg font-bold text-amber-200">{GAME_NAMES[g]} — theo phiên</h2>
-                <dl className="grid grid-cols-2 gap-1.5 text-sm">
-                  <dt className="text-slate-300">Số phiên</dt>
-                  <dd className="text-right font-semibold">{s.sessions}</dd>
-                  <dt className="text-slate-300">Số ván</dt>
-                  <dd className="text-right font-semibold">{s.games}</dd>
-                  <dt className="text-slate-300">Lãi/lỗ</dt>
-                  <dd className={`text-right font-semibold ${s.profit >= 0 ? 'text-emerald-300' : 'text-red-300'}`}>{shortGold(s.profit)}</dd>
-                  <dt className="text-slate-300">Phiên tốt nhất</dt>
-                  <dd className="text-right font-semibold">{shortGold(s.best)}</dd>
-                  <dt className="text-slate-300">Phiên tệ nhất</dt>
-                  <dd className="text-right font-semibold">{shortGold(s.worst)}</dd>
-                </dl>
-              </section>
-            );
-          })}
+      <section className="surface mb-6 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6" aria-label="Tổng lãi lỗ">
+        <div>
+          <p className="text-[15px] text-tro">Tổng lãi lỗ mọi trò</p>
+          <div className="mt-1">
+            <Gold value={total} size="xl" signed />
+          </div>
         </div>
+        <p className="max-w-sm text-[14px] leading-relaxed text-tro">
+          Số âm là chuyện bình thường: cửa cược nào cũng có lợi thế nhà cái. Chơi cho vui, đặt trước hạn mức và dừng khi chạm.
+        </p>
+      </section>
 
-        {/* Thống kê kỹ năng Tiến Lên */}
-        <section className="rounded-2xl bg-black/30 p-4 ring-1 ring-white/10">
-          <h2 className="mb-3 text-lg font-bold text-amber-200">Kỹ năng Tiến Lên Miền Nam</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="text-xs text-slate-300">Số ván đã chơi</div>
-              <div className="text-2xl font-extrabold text-white">{stats.games}</div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="text-xs text-slate-300">Tỉ lệ về Nhất</div>
-              <div className="text-2xl font-extrabold text-emerald-300">{stats.games ? pct(winRate, 1) : '–'}</div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="text-xs text-slate-300">Chuỗi thắng (kỷ lục)</div>
-              <div className="text-2xl font-extrabold text-amber-300">
-                {stats.currentStreak} <span className="text-sm text-slate-300">({stats.bestStreak})</span>
-              </div>
-            </div>
-            <div className="rounded-xl bg-white/5 p-3">
-              <div className="text-xs text-slate-300">Độ chính xác TB</div>
-              <div className="text-2xl font-extrabold text-sky-300">{avgAccuracy !== null ? `${avgAccuracy}%` : '–'}</div>
-            </div>
+      <section aria-labelledby="pl-h" className="mb-8">
+        <h2 id="pl-h" className="mb-3 font-display text-[24px] font-bold text-trung">
+          Theo từng trò
+        </h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {games.map(({ g, s }) => (
+            <article key={g} className="surface p-5">
+              <h3 className="font-display text-[20px] font-bold text-trung">{GAME_NAMES[g]}</h3>
+              <p className="mb-3 text-[13px] text-tro">Bàn riêng, tính theo phiên mang vàng vào</p>
+              <dl className="grid grid-cols-2 gap-2">
+                <Stat label="Lãi lỗ">
+                  <Gold value={s.profit} signed />
+                </Stat>
+                <Stat label="Số ván">{s.games}</Stat>
+                <Stat label="Phiên tốt nhất">
+                  <Gold value={s.best} signed size="sm" />
+                </Stat>
+                <Stat label="Phiên kém nhất">
+                  <Gold value={s.worst} signed size="sm" />
+                </Stat>
+              </dl>
+            </article>
+          ))}
+        </div>
+        {user && (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {(
+              [
+                ['Baccarat bàn chung', live.bac],
+                ['Tài Xỉu bàn chung', live.tx],
+              ] as const
+            ).map(([name, v]) => (
+              <article key={name} className="surface p-5">
+                <h3 className="mb-3 font-display text-[20px] font-bold text-trung">{name}</h3>
+                <dl className="grid grid-cols-3 gap-2">
+                  <Stat label="Lãi lỗ">
+                    <Gold value={v.profit} signed />
+                  </Stat>
+                  <Stat label="Số ván đã đặt">{v.rounds}</Stat>
+                  <Stat label="Tổng tiền cược">
+                    <Gold value={v.staked} size="sm" />
+                  </Stat>
+                </dl>
+              </article>
+            ))}
           </div>
+        )}
+      </section>
 
-          <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-300">
-            <span>Nhất/Nhì/Ba/Bét: <b>{stats.places.join(' / ')}</b></span>
-            <span>· Chặt được: <b>{stats.totalChops}</b></span>
-            <span>· Tới trắng: <b>{stats.totalInstantWins}</b></span>
-            <span>· Bị cóng: <b>{stats.totalCong}</b></span>
+      <section aria-labelledby="skill-h" className="surface mb-8 p-5 sm:p-6">
+        <h2 id="skill-h" className="mb-4 font-display text-[24px] font-bold text-trung">
+          Tiến Lên của bạn
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Số ván">{stats.games}</Stat>
+          <Stat label="Tỉ lệ về Nhất">{stats.games ? pct(winRate, 1) : 'Chưa có'}</Stat>
+          <Stat label="Chuỗi thắng (kỷ lục)">
+            {stats.currentStreak} <span className="text-[15px] font-normal text-tro">({stats.bestStreak})</span>
+          </Stat>
+          <Stat label="Độ chính xác">{avgAccuracy !== null ? `${avgAccuracy}%` : 'Chưa có'}</Stat>
+        </dl>
+        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex justify-between gap-2">
+            <dt className="text-tro">Nhất, Nhì, Ba, Bét</dt>
+            <dd className="tabular text-trung">{stats.places.join(', ')}</dd>
           </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-tro">Chặt được</dt>
+            <dd className="tabular text-trung">{stats.totalChops}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-tro">Tới trắng</dt>
+            <dd className="tabular text-trung">{stats.totalInstantWins}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-tro">Bị cóng</dt>
+            <dd className="tabular text-trung">{stats.totalCong}</dd>
+          </div>
+        </dl>
+        {mistakes.length > 0 && (
+          <div className="mt-4">
+            <h3 className="mb-2 text-[14px] font-semibold text-tro">Lỗi hay gặp</h3>
+            <ul className="flex flex-wrap gap-2">
+              {mistakes.slice(0, 5).map(([tag, count]) => (
+                <li key={tag} className="rounded-full bg-son/20 px-3 py-1 text-[14px] text-[#ffd2c6]">
+                  {tag} ({count})
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
 
-          {mistakes.length > 0 && (
-            <div className="mt-3 rounded-xl bg-white/5 p-3">
-              <div className="mb-1.5 text-xs font-bold text-amber-200">Lỗi hay gặp cần khắc phục</div>
-              <div className="flex flex-wrap gap-2">
-                {mistakes.slice(0, 5).map(([tag, count]) => (
-                  <span key={tag} className="rounded-full bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-200">
-                    {tag} ({count})
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* 20 ván gần nhất để Xem lại */}
-        <section className="rounded-2xl bg-black/30 p-4 ring-1 ring-white/10">
-          <h2 className="mb-2 text-lg font-bold text-amber-200">20 ván Tiến Lên gần nhất</h2>
-          {records.length === 0 ? (
-            <p className="text-sm text-slate-400">Chơi xong một ván Tiến Lên để xem lại và phân tích nước đi tại đây.</p>
-          ) : (
-            <div className="space-y-1.5">
-              {records.map((r) => {
-                const place = r.result.ranking.indexOf(0);
-                const placeLabel = place === 0 ? 'Nhất' : place === r.names.length - 1 ? 'Bét' : ['Nhất', 'Nhì', 'Ba', 'Bét'][place] ?? `#${place + 1}`;
-                return (
-                  <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-sm">
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${place === 0 ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-slate-200'}`}>
-                        {placeLabel}
-                      </span>
-                      <span className="font-semibold text-white">{LEVEL_LABELS[r.botLevel]}</span>
-                      <span className="text-xs text-slate-400">· {new Date(r.time).toLocaleString('vi-VN')}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {r.accuracy !== null && <span className="text-xs font-bold text-sky-300">{r.accuracy}% chính xác</span>}
-                      <button type="button" onClick={() => go('review', r.id)} className="btn-secondary min-h-[34px] rounded-lg px-3 text-xs font-bold">
-                        Xem lại
-                      </button>
-                    </div>
+      <section aria-labelledby="recent-h" className="mb-8">
+        <h2 id="recent-h" className="mb-3 font-display text-[24px] font-bold text-trung">
+          20 ván Tiến Lên gần nhất
+        </h2>
+        {records.length === 0 ? (
+          <p className="surface p-5 text-tro">Chơi xong một ván Tiến Lên với máy, ván đó sẽ hiện ở đây để xem lại từng nước.</p>
+        ) : (
+          <ul className="surface divide-y divide-line/[0.07]">
+            {records.map((r) => {
+              const place = r.result.ranking.indexOf(0);
+              const placeLabel = ['Nhất', 'Nhì', 'Ba', 'Bét'][place] ?? `Hạng ${place + 1}`;
+              return (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-bold ${place === 0 ? 'bg-ngoc/25 text-ngoc-sang' : 'bg-then-3 text-trung'}`}>{placeLabel}</span>
+                    <span className="font-semibold text-trung">Máy {LEVEL_LABELS[r.botLevel]}</span>
+                    <span className="text-[14px] text-tro">{new Date(r.time).toLocaleString('vi-VN')}</span>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                  <div className="flex items-center gap-3">
+                    {r.accuracy !== null && <span className="text-[14px] text-tro">{r.accuracy}% chính xác</span>}
+                    <button type="button" onClick={() => go('review', r.id)} className="btn-secondary min-h-[44px] rounded-xl px-4 font-semibold">
+                      Xem lại
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-        <footer className="pb-4 text-center text-sm text-white/60">{DISCLAIMER}</footer>
-      </main>
-    </div>
+    </AppShell>
   );
 }

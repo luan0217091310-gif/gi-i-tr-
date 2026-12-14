@@ -475,15 +475,6 @@ export function grantDailyPoints(
   return { granted, remaining: Math.max(0, DAILY_GRANT_CAP - u.dailyGrantUsed), entry, duplicate: false };
 }
 
-const HOUSE_MASTERS: Omit<LeaderboardEntry, 'rank'>[] = [
-  { id: 'bot_1', displayName: 'Hữu Luân Master', avatarVariant: 0, avatarImage: null, vipPoints: 23_400, vipLevel: 7, vipShort: 'Huyền Thoại', vipRing: '#fbbf24', wins: 192, games: 280, winRate: 69, netProfit: 18_500_000, lessonsDone: 10, puzzlesSolved: 16, qualifiedSkill: true, isBot: true },
-  { id: 'bot_2', displayName: 'Thần Bài Sài Gòn', avatarVariant: 2, avatarImage: null, vipPoints: 14_850, vipLevel: 6, vipShort: 'Cao Thủ', vipRing: '#c084fc', wins: 135, games: 215, winRate: 63, netProfit: 11_200_000, lessonsDone: 10, puzzlesSolved: 14, qualifiedSkill: true, isBot: true },
-  { id: 'bot_3', displayName: 'Cô Tư Bến Thành', avatarVariant: 4, avatarImage: null, vipPoints: 8_900, vipLevel: 5, vipShort: 'Kim Cương', vipRing: '#38bdf8', wins: 94, games: 162, winRate: 58, netProfit: 6_800_000, lessonsDone: 8, puzzlesSolved: 11, qualifiedSkill: true, isBot: true },
-  { id: 'bot_4', displayName: 'Chú Sáu Cầu Đẹp', avatarVariant: 5, avatarImage: null, vipPoints: 5_200, vipLevel: 4, vipShort: 'Bạch Kim', vipRing: '#22d3ee', wins: 61, games: 115, winRate: 53, netProfit: 3_400_000, lessonsDone: 6, puzzlesSolved: 8, qualifiedSkill: true, isBot: true },
-  { id: 'bot_5', displayName: 'Minh Khôi 79', avatarVariant: 1, avatarImage: null, vipPoints: 2_650, vipLevel: 3, vipShort: 'Vàng', vipRing: '#f5c542', wins: 34, games: 72, winRate: 47, netProfit: 1_550_000, lessonsDone: 5, puzzlesSolved: 6, qualifiedSkill: true, isBot: true },
-  { id: 'bot_6', displayName: 'Bảo Ngọc Xúc Xắc', avatarVariant: 6, avatarImage: null, vipPoints: 1_120, vipLevel: 2, vipShort: 'Bạc', vipRing: '#cbd5e1', wins: 16, games: 36, winRate: 44, netProfit: 620_000, lessonsDone: 3, puzzlesSolved: 3, qualifiedSkill: true, isBot: true },
-];
-
 /**
  * Xây dựng 2 bảng xếp hạng tách bạch:
  * - 'vip': Xếp theo tổng điểm VIP (chơi + học tập).
@@ -516,7 +507,8 @@ export function buildLeaderboard(
     };
   });
 
-  const combined = [...realEntries, ...HOUSE_MASTERS];
+  // Chỉ tài khoản thật — không chèn người chơi mẫu để tạo cảm giác đông đúc.
+  const combined = realEntries;
   if (mode === 'skill') {
     const qualified = combined.filter((x) => x.qualifiedSkill).sort((a, b) => b.winRate - a.winRate || b.wins - a.wins || b.vipPoints - a.vipPoints);
     return qualified.slice(0, 30).map((item, idx) => ({ ...item, rank: idx + 1 }));

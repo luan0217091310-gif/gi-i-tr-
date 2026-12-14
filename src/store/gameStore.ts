@@ -201,6 +201,8 @@ interface TLStore {
   openTable: (config: TableConfig, humanGold: number, sessionId?: string | null) => void;
   inProgress: () => boolean;
   forfeit: () => void;
+  /** Tua nhanh phần còn lại của các máy sau khi bạn đã về (Nhất/Nhì/Cóng). */
+  skipToResult: (autoNext?: boolean) => void;
   resume: () => void;
   startGame: (seed?: number, opts?: { isFirstGame?: boolean }) => void;
   replaySameGame: () => void;
@@ -649,6 +651,37 @@ export const useTienLen = create<TLStore>((set, get) => {
         finishGame(s, false);
         clearTimer();
         set({ showResult: false });
+      }
+    },
+
+    skipToResult: (autoNext = false) => {
+      clearTimer();
+      const g = get().game;
+      if (!g || g.phase !== 'playing' || !g.out[0]) return;
+      let s = g;
+      let guard = 0;
+      while (s.phase === 'playing' && guard++ < 600) {
+        const p = s.turn;
+        const res = policyDecide(ctxFromState(s, p), MEDIUM_FEATURES, 'balanced');
+        s = applyMove(s, p, res.move);
+      }
+      settleNewEvents(s.coinEvents, get().paidEvents);
+      set({ game: s, paidEvents: s.coinEvents.length, thinking: null, deadline: null, interrupt: null, epoch: get().epoch + 1 });
+      if (s.phase === 'ended' && s.result) {
+        const myPlaceIdx = s.result.ranking.indexOf(0);
+        const placeName = ['Nhất', 'Nhì', 'Ba', 'Bét'][myPlaceIdx] ?? `Hạng ${myPlaceIdx + 1}`;
+        const bet = get().config?.bet ?? 1000;
+        const netGold = toCoins(s.result.totals[0] ?? 0, bet);
+        finishGame(s, true);
+        clearTimer();
+        if (autoNext) {
+          set({ showResult: false });
+          get().startGame();
+          const sign = netGold >= 0 ? `+${netGold.toLocaleString('vi-VN')}` : netGold.toLocaleString('vi-VN');
+          get().showToast(`Ván trước: về ${placeName} (${sign} vàng)`);
+        } else {
+          set({ showResult: true });
+        }
       }
     },
 

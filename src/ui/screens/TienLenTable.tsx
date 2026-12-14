@@ -404,8 +404,8 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
         </div>
       )}
 
-      {/* Thanh nút */}
-      {game && game.phase === 'playing' && (
+      {/* Thanh nút (ẩn khi bạn đã về; thay bằng thanh Tua nhanh) */}
+      {game && game.phase === 'playing' && !game.out[0] && (
         <div className="absolute bottom-[28cqh] right-[3cqw] z-30">
           <ActionBar
             myTurn={myTurn}
@@ -423,6 +423,34 @@ export function TienLenTable({ onLeave, onAddGold }: { onLeave: () => void; onAd
             onSort={st.cycleSort}
             onClear={st.clearSelection}
           />
+        </div>
+      )}
+      {game && game.phase === 'playing' && game.out[0] && (
+        <div className="surface absolute bottom-[8cqh] left-1/2 z-30 flex -translate-x-1/2 flex-wrap items-center justify-center gap-[1.2cqw] rounded-2xl border-vang/45 bg-[#160f0c]/92 px-[2cqw] py-[1.4cqh] shadow-2xl backdrop-blur-md">
+          <div className="text-center sm:text-left">
+            <div className="font-display text-[2.8cqh] font-bold leading-tight text-vang">
+              {game.finished.includes(0)
+                ? `Bạn đã về ${['Nhất', 'Nhì', 'Ba', 'Bét'][game.finished.indexOf(0)] ?? 'đích'}!`
+                : 'Bạn đã xong ván này'}
+            </div>
+            <div className="text-[1.9cqh] text-tro">Các máy đang đánh nốt — bạn có thể bỏ qua ngay.</div>
+          </div>
+          <div className="flex items-center gap-[0.8cqw]">
+            <button
+              type="button"
+              onClick={() => st.skipToResult(false)}
+              className="btn-secondary min-h-[44px] h-[8.5cqh] rounded-xl px-[1.5cqw] text-[2.2cqh] font-semibold"
+            >
+              Xem kết quả ngay
+            </button>
+            <button
+              type="button"
+              onClick={() => st.skipToResult(true)}
+              className="btn-primary min-h-[44px] h-[8.5cqh] rounded-xl px-[1.8cqw] font-display text-[2.4cqh] font-bold"
+            >
+              Chơi ván mới ⏭
+            </button>
+          </div>
         </div>
       )}
       {myTurn && (

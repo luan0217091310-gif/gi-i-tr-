@@ -162,6 +162,7 @@ Kết quả kiểm chứng thực tế trên phiên bản hiện tại:
 
 - **Migration tự động (`v1 → v2`):** Khi khởi động `server/db.ts`, nếu phát hiện file `db.json` phiên bản cũ (`v1`), server tự sao lưu sang `db.json.v1.backup.<timestamp>.json` trước khi nâng cấp. Để quay lui, chỉ cần tắt server và đổi tên file backup về lại `db.json`.
 - **An toàn dữ liệu khách:** Dữ liệu khách cục bộ không bao giờ bị gán nhầm vào tài khoản mới đăng ký.
+- **Hồ sơ bàn giao trực quan (18 ảnh chụp giao diện + 5 sơ đồ luồng chạy):** Xem tại [`BAN_GIAO_DU_AN.md`](./BAN_GIAO_DU_AN.md).
 - **Tài liệu kỹ thuật chi tiết:** Xem thêm tại [`TONG_QUAN_DU_AN.md`](./TONG_QUAN_DU_AN.md).
 
 ---

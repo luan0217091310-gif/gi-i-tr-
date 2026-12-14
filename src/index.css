@@ -1,0 +1,145 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-felt-dark: #0e5a3a;
+  --color-felt: #137a4f;
+  --color-wood: #5b3416;
+  --color-gold: #f5c542;
+}
+
+:root {
+  color-scheme: dark;
+  forced-color-adjust: none;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #06140e;
+  color: #fff;
+  color-scheme: dark;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+/* Khung 16:9 căn giữa; mọi kích thước bên trong dùng cqw/cqh */
+.frame {
+  position: relative;
+  width: min(100vw, calc(100dvh * 16 / 9));
+  height: min(100dvh, calc(100vw * 9 / 16));
+  margin: auto;
+  top: 50%;
+  transform: translateY(-50%);
+  container-type: size;
+  overflow: hidden;
+}
+
+.felt {
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 45%, rgba(255, 255, 255, 0.08), transparent 70%),
+    radial-gradient(ellipse at center, #137a4f 0%, #0e5a3a 62%, #0a4029 100%);
+}
+
+.felt-noise::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.18;
+  background-image: repeating-radial-gradient(circle at 30% 40%, rgba(0, 0, 0, 0.08) 0 1px, transparent 1px 3px);
+}
+
+.wood-rim {
+  border: 1.4cqh solid #5b3416;
+  box-shadow:
+    inset 0 0 0 0.35cqh #f5c54299,
+    inset 0 0 4cqh rgba(0, 0, 0, 0.55),
+    0 0 0 0.35cqh #2c1708,
+    0 1cqh 3cqh rgba(0, 0, 0, 0.6);
+  background-clip: padding-box;
+}
+
+.text-shadow {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #ffd66b 0%, #f5a524 55%, #e07b12 100%);
+  color: #3a1d00;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+}
+.btn-primary:disabled {
+  filter: grayscale(0.85) brightness(0.75);
+  opacity: 0.6;
+}
+.btn-secondary {
+  background: linear-gradient(180deg, #2f7d5c 0%, #1b5a40 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(245, 197, 66, 0.35);
+}
+.btn-secondary:disabled {
+  opacity: 0.45;
+}
+.btn-danger {
+  background: linear-gradient(180deg, #e2574c 0%, #b3261e 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+.btn-glow {
+  animation: btnGlow 1.2s ease-in-out infinite;
+}
+@keyframes btnGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 197, 66, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 1.2cqh 0.6cqh rgba(245, 197, 66, 0.7);
+  }
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(10, 40, 28, 0.96), rgba(6, 24, 17, 0.97));
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.blink {
+  animation: blink 0.9s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(245, 197, 66, 0.4);
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-glow,
+  .blink {
+    animation: none;
+  }
+}

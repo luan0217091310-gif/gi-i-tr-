@@ -212,12 +212,19 @@ export const useBaccarat = create<BacStore>((set, get) => {
       return;
     }
     set({ revealed: r, squeezeWaiting: false });
-    if (r >= total) {
-      finishCoup();
-      return;
-    }
     const speed = useSettings.getState().bacSpeed;
     const epoch = get().epoch;
+    if (r >= total) {
+      if (speed === 'instant' || useSettings.getState().reducedMotion) {
+        finishCoup();
+      } else {
+        // Chờ lá cuối cùng (kể cả lá thứ 3) lật xong 720ms mới hiện kết quả thắng/thua
+        timer = setTimeout(() => {
+          if (get().epoch === epoch) finishCoup();
+        }, 760);
+      }
+      return;
+    }
     const extra = r >= 4 ? DEAL_DELAY[speed] * 0.6 : 0;
     timer = setTimeout(() => {
       if (get().epoch === epoch) revealStep();

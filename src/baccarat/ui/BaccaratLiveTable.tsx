@@ -72,6 +72,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     bets: Bets;
   } | null>(null);
   const [opened, setOpened] = useState<Set<Key>>(new Set());
+  const [resultReady, setResultReady] = useState(false);
   const [ask, setAsk] = useState<'B' | 'P' | null>(null);
   const [expandRoads, setExpandRoads] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -83,6 +84,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   const { throwChip, layer: chipLayer, delayMs: chipDelay } = useChipThrow();
   const chipRefs: ChipRefs = useRef({});
   const resultRound = useRef<string | null>(null);
+  const preRevealBalRef = useRef<{ roundId: string; balance: number } | null>(null);
   /** Lá đã bay từ shoe ra rồi: đổi giữa lá lật/lá nặn không chia lại lần nữa. */
   const dealtSeen = useRef(new Set<string>());
 
@@ -125,8 +127,16 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     setUndoStack([]);
     setChipClicks(0);
     setOpened(new Set());
+    setResultReady(false);
     setBetMsg(null);
   }, [roundId]);
+
+  // Ghi nhớ số dư trước khi lật bài để không lộ thắng/thua trên ví trước khi mở xong lá cuối
+  useEffect(() => {
+    if (phase === 'betting' || phase === 'action') {
+      preRevealBalRef.current = { roundId, balance };
+    }
+  }, [phase, roundId, balance]);
 
   const exists = (k: Key) => !!coup && cardOf(coup, k) !== undefined;
   const fourOpen = FIRST_FOUR.every((k) => opened.has(k));
@@ -138,6 +148,29 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   }
   const allKeys = ORDER.filter(exists);
   const allOpen = phase === 'reveal' && allKeys.length > 0 && allKeys.every((k) => opened.has(k));
+  const reduceMotion = useSettings((s) => s.reducedMotion);
+
+  // Chờ lá cuối cùng (kể cả lá thứ 3) lật xong hẳn mới hiện thắng/thua & trả thưởng
+  useEffect(() => {
+    if (!allOpen) {
+      setResultReady(false);
+      return;
+    }
+    if (reduceMotion || secLeft <= 1) {
+      setResultReady(true);
+      return;
+    }
+    const waitMs = squeeze ? 260 : 780;
+    const t = setTimeout(() => setResultReady(true), waitMs);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allOpen, roundId, squeeze, reduceMotion]);
+
+  const showResult = allOpen && resultReady;
+  const shownBalance =
+    phase === 'reveal' && !showResult && preRevealBalRef.current?.roundId === roundId
+      ? preRevealBalRef.current.balance
+      : undefined;
 
   const openCard = (k: Key) => setOpened((prev) => (prev.has(k) ? prev : new Set([...prev, k])));
   const openAll = () => setOpened(new Set(allKeys));
@@ -178,10 +211,10 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, hasCoup, squeeze, opened, dealtKey]);
 
-  // Vào bàn giữa lúc mở bài đã lâu, hoặc còn 2 giây cuối: mở hết.
+  // Chỉ tự mở hết khi gần hết 20 giây pha mở bài (còn <= 2 giây) — không ép mở sớm khi đang nặn lá thứ 3
   useEffect(() => {
     if (phase !== 'reveal' || !coup) return;
-    if (secLeft <= 2 || (clock?.phaseElapsedSec ?? 0) >= 9) openAll();
+    if (secLeft <= 2) openAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, hasCoup, secLeft]);
 
@@ -267,27 +300,27 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   };
 
   const settlement = useMemo(
-    () => (allOpen && coup && lockedStake > 0 ? settleBets(activeBets, coup, tableType) : null),
-    [allOpen, coup, activeBets, lockedStake, tableType],
+    () => (showResult && coup && lockedStake > 0 ? settleBets(activeBets, coup, tableType) : null),
+    [showResult, coup, activeBets, lockedStake, tableType],
   );
   const outcomes = useMemo(() => {
-    if (!allOpen || !coup) return null;
+    if (!showResult || !coup) return null;
     const map: Partial<Record<BetType, Outcome>> = {};
     for (const b of ALL_BETS) map[b] = betOutcome(b, coup, tableType).outcome;
     return map;
-  }, [allOpen, coup, tableType]);
+  }, [showResult, coup, tableType]);
   const explanation = useMemo(
-    () => (allOpen && coup ? explainCoup(coup, tableType, settlement ?? settleBets({}, coup, tableType)) : null),
-    [allOpen, coup, tableType, settlement],
+    () => (showResult && coup ? explainCoup(coup, tableType, settlement ?? settleBets({}, coup, tableType)) : null),
+    [showResult, coup, tableType, settlement],
   );
 
-  // Âm thanh kết quả: một lần mỗi ván
+  // Âm thanh kết quả: chỉ phát sau khi đã lật xong tất cả lá (kể cả lá thứ 3)
   useEffect(() => {
-    if (!allOpen || resultRound.current === roundId) return;
+    if (!showResult || resultRound.current === roundId) return;
     resultRound.current = roundId;
     if (settlement && settlement.net > 0) playSfx('winSoft');
     else if (settlement && settlement.net < 0) playSfx('loseSoft');
-  }, [allOpen, roundId, settlement]);
+  }, [showResult, roundId, settlement]);
 
   const shown = (p: 'P' | 'B') => (coup ? (p === 'P' ? coup.player : coup.banker).filter((_, i) => opened.has(`${p}${i}` as Key)) : []);
   const pShown = shown('P');
@@ -311,7 +344,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
 
   const renderSide = (p: 'P' | 'B') => {
     const keys = ORDER.filter((k) => k[0] === p && dealt.includes(k));
-    const won = allOpen && coup?.winner === p;
+    const won = showResult && coup?.winner === p;
     const isP = p === 'P';
     const shownCards = isP ? pShown : bShown;
     const total = shownCards.length ? handTotal(shownCards) : null;
@@ -390,7 +423,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     if (!fourOpen) return squeeze ? 'Kéo lưng từng lá để nặn. Mỗi bên 2 lá; lá thứ ba chỉ chia khi luật bắt bốc.' : 'Đang mở lần lượt từng lá…';
     if (exists('P2') && !opened.has('P2')) return `Con ${handTotal(coup!.player.slice(0, 2))} điểm nên phải bốc thêm 1 lá.`;
     if (exists('B2') && !opened.has('B2')) return `Cái ${handTotal(coup!.banker.slice(0, 2))} điểm, theo luật phải bốc thêm 1 lá.`;
-    if (!allOpen) return 'Đang mở…';
+    if (!showResult) return 'Đang mở…';
     return explanation?.headline ?? '';
   })();
 
@@ -402,7 +435,8 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
         title={state?.def.name ?? 'Baccarat'}
         meta={clock ? `Ván ${clock.roundInShoe}/${clock.roundsPerShoe}${tableType === 'noCommission' ? ', không hoa hồng' : ', có hoa hồng'}` : undefined}
         phase={state ? <PhasePill phase={phase} sec={secLeft} labels={PHASE_LABELS} /> : null}
-        gain={allOpen && settlement && settlement.net > 0 ? { key: roundId, net: settlement.net } : null}
+        balanceOverride={shownBalance}
+        gain={showResult && settlement && settlement.net > 0 ? { key: roundId, net: settlement.net } : null}
         settings={
           <Segmented
             label="Cách mở bài"
@@ -466,7 +500,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
                     Mở hết
                   </button>
                 )}
-                {allOpen && settlement && (
+                {showResult && settlement && (
                   <span className="flex items-center gap-2 text-[15px]">
                     <span className="text-tro">Ván này</span>
                     <Gold value={settlement.net} signed />
@@ -578,7 +612,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
 
       {expandRoads && <RoadsFullModal results={history} ask={ask} onAsk={setAsk} onClose={() => setExpandRoads(false)} />}
       {chipLayer}
-      {allOpen && coup && (
+      {showResult && coup && (
         <ResultSpotlight
           key={roundId}
           title={coup.winner === 'P' ? 'Con thắng' : coup.winner === 'B' ? 'Cái thắng' : 'Hòa'}

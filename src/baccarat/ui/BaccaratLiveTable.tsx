@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveBetTicket } from '../../../server/db';
 import type { LiveBaccaratState } from '../../../server/liveTables';
-import { apiGetLiveBaccarat, apiPlaceLiveBet } from '../../api/client';
+import { apiGetLiveBaccarat, apiGetLiveRoundResult, apiPlaceLiveBet } from '../../api/client';
 import { playSfx } from '../../audio/sound';
 import { useAuth } from '../../auth/authStore';
 import { MAX_CHIPS_PER_ROUND } from '../../shared/vip';
@@ -15,6 +15,7 @@ import { type ChipPick, ChipRail, type ChipRefs, chipEl } from '../../ui/kit/Chi
 import { Icon } from '../../ui/kit/Icon';
 import { CountdownRing, HonestTips, type LivePhase, PhaseBar, PhasePill, TableHeader, ResultSpotlight } from '../../ui/kit/TableChrome';
 import { toast } from '../../ui/kit/Toast';
+import { clearGuestTicket, type GuestLiveTicket, loadGuestTicket, saveGuestTicket } from '../../wallet/guestLiveTickets';
 import { useWallet } from '../../wallet/walletStore';
 import { ALL_BETS, BACCARAT_CONFIG, BET_LABELS, type BetType, type TableType, isMainBet, payoutLabel } from '../engine/baccarat.config';
 import { type BCard, cardPoint, handTotal } from '../engine/cards';
@@ -67,10 +68,8 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   const [draftBets, setDraftBets] = useState<Bets>({});
   const [undoStack, setUndoStack] = useState<{ bet: BetType; amount: number }[]>([]);
   const [chipClicks, setChipClicks] = useState(0);
-  const [guestConfirmed, setGuestConfirmed] = useState<{
-    roundId: string;
-    bets: Bets;
-  } | null>(null);
+  const [guestTicket, setGuestTicket] = useState<GuestLiveTicket<Bets> | null>(() => loadGuestTicket<Bets>(tableId));
+  const [localServerTicket, setLocalServerTicket] = useState<LiveBetTicket | null>(null);
   const [opened, setOpened] = useState<Set<Key>>(new Set());
   const [resultReady, setResultReady] = useState(false);
   const [ask, setAsk] = useState<'B' | 'P' | null>(null);
@@ -84,6 +83,8 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   const { throwChip, layer: chipLayer, delayMs: chipDelay } = useChipThrow();
   const chipRefs: ChipRefs = useRef({});
   const resultRound = useRef<string | null>(null);
+  const settledGuestRounds = useRef(new Set<string>());
+  const autoConfirmRound = useRef<string | null>(null);
   const preRevealBalRef = useRef<{ roundId: string; balance: number } | null>(null);
   /** Lá đã bay từ shoe ra rồi: đổi giữa lá lật/lá nặn không chia lại lần nữa. */
   const dealtSeen = useRef(new Set<string>());
@@ -129,11 +130,39 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     setOpened(new Set());
     setResultReady(false);
     setBetMsg(null);
+    setLocalServerTicket((prev) => (prev && prev.roundId === roundId ? prev : null));
   }, [roundId]);
 
-  // Ghi nhớ số dư trước khi lật bài để không lộ thắng/thua trên ví trước khi mở xong lá cuối
+  // Nếu còn phiếu cược khách từ ván trước chưa tất toán (đổi tab / tải lại trang), đối chiếu kết quả server để trả thưởng
   useEffect(() => {
-    if (phase === 'betting' || phase === 'action') {
+    if (!roundId || !guestTicket || guestTicket.roundId === roundId) return;
+    if (guestTicket.settled) {
+      setGuestTicket(null);
+      clearGuestTicket(tableId);
+      return;
+    }
+    if (settledGuestRounds.current.has(guestTicket.roundId)) return;
+    let alive = true;
+    void apiGetLiveRoundResult(tableId, guestTicket.roundId).then((r) => {
+      if (!alive || !r.ok || !r.data?.ready || !r.data.coup) return;
+      if (settledGuestRounds.current.has(guestTicket.roundId)) return;
+      settledGuestRounds.current.add(guestTicket.roundId);
+      const s = settleBets(guestTicket.bets, r.data.coup, r.data.tableType ?? tableType);
+      if (s.totalReturned > 0) {
+        useWallet.getState().adjustBalance(s.totalReturned);
+        toast(`Đã cộng ${formatGold(s.totalReturned)} vàng từ ván trước`);
+      }
+      clearGuestTicket(tableId);
+      setGuestTicket(null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [roundId, guestTicket, tableId, tableType]);
+
+  // Ghi nhớ số dư trong pha đặt cược (tuyệt đối không ghi đè ở pha action/reveal khi server có thể đã tất toán sớm)
+  useEffect(() => {
+    if (phase === 'betting' && roundId) {
       preRevealBalRef.current = { roundId, balance };
     }
   }, [phase, roundId, balance]);
@@ -167,10 +196,6 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   }, [allOpen, roundId, squeeze, reduceMotion]);
 
   const showResult = allOpen && resultReady;
-  const shownBalance =
-    phase === 'reveal' && !showResult && preRevealBalRef.current?.roundId === roundId
-      ? preRevealBalRef.current.balance
-      : undefined;
 
   const openCard = (k: Key) => setOpened((prev) => (prev.has(k) ? prev : new Set([...prev, k])));
   const openAll = () => setOpened(new Set(allKeys));
@@ -223,12 +248,40 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     if (phase === 'betting' && secLeft > 0 && secLeft <= 3) playSfx('tick');
   }, [phase, secLeft]);
 
-  const serverTicket = useMemo(() => state?.myTickets.find((t) => t.roundId === roundId) ?? null, [state?.myTickets, roundId]);
-  const guestLocked = !!guestConfirmed && guestConfirmed.roundId === roundId;
+  const serverTicket = useMemo(() => {
+    const fromServer = state?.myTickets.find((t) => t.roundId === roundId) ?? null;
+    if (fromServer) return fromServer;
+    return localServerTicket && localServerTicket.roundId === roundId ? localServerTicket : null;
+  }, [state?.myTickets, localServerTicket, roundId]);
+  const guestLocked = !!guestTicket && guestTicket.roundId === roundId;
   const locked = !!serverTicket || guestLocked;
-  const activeBets: Bets = serverTicket ? (serverTicket.bets as Bets) : guestLocked ? guestConfirmed.bets : draftBets;
+  const confirmedBets: Bets = serverTicket ? (serverTicket.bets as Bets) : guestLocked ? guestTicket.bets : {};
+  // Chỉ hiển thị phỉnh nháp trong pha đặt cửa; khi đã đóng cược chỉ dùng cược đã chốt thật.
+  const activeBets: Bets = locked ? confirmedBets : phase === 'betting' ? draftBets : {};
   const draftStake = totalStake(draftBets);
-  const lockedStake = totalStake(activeBets);
+  const lockedStake = totalStake(confirmedBets);
+
+  // Số dư hiển thị trên thanh đầu bàn:
+  // - Pha đặt cửa: trừ ngay số phỉnh nháp đang đặt để nhìn rõ tiền còn lại.
+  // - Pha chia bài & mở bài (trước khi lật xong lá cuối): giữ đúng số dư sau chốt cược để không lộ kết quả sớm.
+  // - Khi đã mở hết lá cuối (showResult): hiển thị số dư thực tế đã cộng/trừ.
+  const shownBalance =
+    phase === 'betting'
+      ? !locked && draftStake > 0
+        ? Math.max(0, balance - draftStake)
+        : undefined
+      : (phase === 'action' || (phase === 'reveal' && !showResult)) && preRevealBalRef.current?.roundId === roundId
+        ? preRevealBalRef.current.balance
+        : undefined;
+
+  // Xoá phỉnh nháp chưa chốt nếu pha đặt cửa đã kết thúc
+  useEffect(() => {
+    if (phase !== 'betting' && !locked && draftStake > 0) {
+      setDraftBets({});
+      setUndoStack([]);
+      setChipClicks(0);
+    }
+  }, [phase, locked, draftStake]);
 
   /** Tất tay: hết số vàng còn lại, nhưng không vượt hạn mức ván, hạn mức từng cửa. Làm tròn xuống nghìn. */
   const allInFor = (bet: BetType): number => {
@@ -277,31 +330,78 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   };
 
   const confirmBets = async () => {
-    if (draftStake <= 0 || phase !== 'betting' || busy) return;
+    if (draftStake <= 0 || phase !== 'betting' || busy || locked) return;
     if (!auth.user) {
-      setGuestConfirmed({ roundId, bets: { ...draftBets } });
-      toast(`Đã chốt ${formatGold(draftStake)} vàng chơi thử`);
+      const currentBal = useWallet.getState().balance;
+      if (draftStake > maxBet) {
+        setBetMsg(`Bàn này cược tối đa ${formatGold(maxBet)} vàng mỗi ván.`);
+        return;
+      }
+      const err = validateBets(draftBets, currentBal);
+      if (err) {
+        setBetMsg(err);
+        return;
+      }
+      try {
+        useWallet.getState().adjustBalance(-draftStake);
+      } catch (e) {
+        setBetMsg(e instanceof Error ? e.message : 'Không đủ vàng trong ví.');
+        return;
+      }
+      const nextTicket: GuestLiveTicket<Bets> = {
+        tableId,
+        roundId,
+        bets: { ...draftBets },
+        totalStake: draftStake,
+        settled: false,
+      };
+      saveGuestTicket(nextTicket);
+      setGuestTicket(nextTicket);
+      preRevealBalRef.current = { roundId, balance: useWallet.getState().balance };
+      setDraftBets({});
+      setUndoStack([]);
+      setChipClicks(0);
+      setBetMsg(null);
+      toast(`Đã chốt cược ${formatGold(draftStake)} vàng`);
       return;
     }
     setBusy(true);
     try {
       const r = await apiPlaceLiveBet(tableId, roundId, draftBets as Record<string, number>);
       if (!r.ok || !r.data) {
+        if (r.status === 401) {
+          auth.clearStaleSession();
+          setBetMsg('Phiên đăng nhập vừa hết hạn. Đăng nhập lại hoặc bấm Chốt cược lần nữa để dùng ví trên máy.');
+          return;
+        }
         setBetMsg(r.error ?? 'Chưa chốt được cược. Thử lại trước khi hết giờ.');
         return;
       }
       auth.applyUserSnapshot(r.data.user);
+      setLocalServerTicket(r.data.ticket);
+      preRevealBalRef.current = { roundId, balance: r.data.user.balance };
       setDraftBets({});
       setUndoStack([]);
+      setChipClicks(0);
+      setBetMsg(null);
       toast(`Đã chốt cược ${formatGold(r.data.ticket.totalStake)} vàng`);
     } finally {
       setBusy(false);
     }
   };
 
+  // Tự động chốt cược khi còn 1 giây cuối nếu người chơi đã đặt phỉnh mà chưa kịp bấm Chốt cược
+  useEffect(() => {
+    if (phase === 'betting' && secLeft <= 1 && draftStake > 0 && !locked && !busy && roundId && autoConfirmRound.current !== roundId) {
+      autoConfirmRound.current = roundId;
+      void confirmBets();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, secLeft, draftStake, locked, busy, roundId]);
+
   const settlement = useMemo(
-    () => (showResult && coup && lockedStake > 0 ? settleBets(activeBets, coup, tableType) : null),
-    [showResult, coup, activeBets, lockedStake, tableType],
+    () => (showResult && coup && lockedStake > 0 ? settleBets(confirmedBets, coup, tableType) : null),
+    [showResult, coup, confirmedBets, lockedStake, tableType],
   );
   const outcomes = useMemo(() => {
     if (!showResult || !coup) return null;
@@ -313,6 +413,31 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
     () => (showResult && coup ? explainCoup(coup, tableType, settlement ?? settleBets({}, coup, tableType)) : null),
     [showResult, coup, tableType, settlement],
   );
+
+  // Thanh toán ví ảo chế độ khách đúng 1 lần ngay khi lật xong lá cuối cùng
+  useEffect(() => {
+    if (!showResult || !coup || !guestLocked || !guestTicket || guestTicket.settled) return;
+    if (settledGuestRounds.current.has(roundId)) return;
+    settledGuestRounds.current.add(roundId);
+    const s = settleBets(guestTicket.bets, coup, tableType);
+    if (s.totalReturned > 0) {
+      useWallet.getState().adjustBalance(s.totalReturned);
+    }
+    clearGuestTicket(tableId);
+    setGuestTicket({ ...guestTicket, settled: true });
+  }, [showResult, coup, guestLocked, guestTicket, roundId, tableId, tableType]);
+
+  // Nếu người chơi rời bàn giữa pha chia/mở bài mà phiếu khách chưa tất toán -> tất toán ngay để không mất vàng
+  const handleBack = () => {
+    if (guestTicket && !guestTicket.settled && guestTicket.roundId === roundId && coup && !settledGuestRounds.current.has(roundId)) {
+      settledGuestRounds.current.add(roundId);
+      const s = settleBets(guestTicket.bets, coup, tableType);
+      if (s.totalReturned > 0) useWallet.getState().adjustBalance(s.totalReturned);
+      clearGuestTicket(tableId);
+      setGuestTicket({ ...guestTicket, settled: true });
+    }
+    go('baccarat-rooms');
+  };
 
   // Âm thanh kết quả: chỉ phát sau khi đã lật xong tất cả lá (kể cả lá thứ 3)
   useEffect(() => {
@@ -430,7 +555,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
   return (
     <div className="giu-toi flex h-full flex-col bg-[radial-gradient(ellipse_at_50%_0%,#2d1712_0%,#140d0b_70%)] text-trung">
       <TableHeader
-        onBack={() => go('baccarat-rooms')}
+        onBack={handleBack}
         backLabel="Chọn bàn"
         title={state?.def.name ?? 'Baccarat'}
         meta={clock ? `Ván ${clock.roundInShoe}/${clock.roundsPerShoe}${tableType === 'noCommission' ? ', không hoa hồng' : ', có hoa hồng'}` : undefined}
@@ -570,7 +695,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
           <ChipRail
             value={chip}
             onChange={setChip}
-            balance={balance}
+            balance={phase === 'betting' && !locked ? Math.max(0, balance - draftStake) : balance}
             refs={chipRefs}
             allInHint={`Tối đa ${shortGold(maxBet)} mỗi ván; cửa chính tối đa ${shortGold(BACCARAT_CONFIG.limits.mainMax)}, cửa phụ ${shortGold(BACCARAT_CONFIG.limits.sideMax)}.`}
           />
@@ -604,7 +729,7 @@ export function BaccaratLiveTable({ tableId }: { tableId: string }) {
           </div>
           {(betMsg || !auth.user) && (
             <p className={`w-full pb-1 text-[12px] sm:text-[13px] ${betMsg ? 'font-medium text-son-sang' : 'text-tro'}`} role={betMsg ? 'alert' : undefined}>
-              {betMsg ?? 'Bạn đang chơi thử: cược không trừ ví. Đăng nhập để chơi bằng ví của mình.'}
+              {betMsg ?? 'Đang chơi bằng ví vàng ảo trên máy này (tự động trừ/cộng khi chốt cược). Đăng nhập để đồng bộ nhiều thiết bị.'}
             </p>
           )}
         </div>

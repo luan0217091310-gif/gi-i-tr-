@@ -184,3 +184,15 @@ export function claimFree(w: WalletState, now = Date.now()): WalletState {
   if (!canClaimFree(w)) throw new WalletError('Chỉ nhận được khi ví + bàn dưới 10.000 vàng.');
   return withPoint({ ...w, balance: w.balance + WALLET_CONFIG.freeGrant, freeClaims: w.freeClaims + 1 }, now);
 }
+
+/**
+ * Cộng hoặc trừ trực tiếp vào số dư ví ảo (dùng cho bàn Live chế độ khách: trừ khi chốt cược, cộng trả thưởng khi mở xong).
+ * Không bao giờ để số dư âm; nếu trừ vượt số dư sẽ ném WalletError.
+ */
+export function adjustBalance(w: WalletState, delta: number, now = Date.now()): WalletState {
+  const d = Math.trunc(delta);
+  if (!Number.isFinite(d) || d === 0) return w;
+  if (d < 0 && w.balance + d < 0) throw new WalletError('Không đủ vàng trong ví.');
+  const next: WalletState = { ...w, balance: Math.max(0, w.balance + d) };
+  return withPoint(next, now);
+}

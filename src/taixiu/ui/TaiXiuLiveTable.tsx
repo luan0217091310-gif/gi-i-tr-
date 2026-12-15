@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveBetTicket } from '../../../server/db';
 import type { LiveTaiXiuState } from '../../../server/liveTables';
-import { apiGetLiveTaiXiu, apiPlaceLiveBet } from '../../api/client';
+import { apiGetLiveRoundResult, apiGetLiveTaiXiu, apiPlaceLiveBet } from '../../api/client';
 import { playSfx } from '../../audio/sound';
 import { useAuth } from '../../auth/authStore';
 import { MAX_CHIPS_PER_ROUND } from '../../shared/vip';
@@ -15,6 +15,7 @@ import { type ChipPick, ChipRail, type ChipRefs, chipEl } from '../../ui/kit/Chi
 import { Icon } from '../../ui/kit/Icon';
 import { CountdownRing, type LivePhase, PhaseBar, PhasePill, ResultSpotlight, TableHeader } from '../../ui/kit/TableChrome';
 import { toast } from '../../ui/kit/Toast';
+import { clearGuestTicket, type GuestLiveTicket, loadGuestTicket, saveGuestTicket } from '../../wallet/guestLiveTickets';
 import { useWallet } from '../../wallet/walletStore';
 import { TAIXIU_CONFIG, type TaiXiuBetType } from '../engine/taixiu.config';
 import { type TaiXiuBets, settleTaiXiu, taiXiuTotalStake, validateTaiXiuBets } from '../engine/taixiu';
@@ -46,16 +47,17 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
   const [draftBets, setDraftBets] = useState<TaiXiuBets>({});
   const [chipClicks, setChipClicks] = useState(0);
   const [undoStack, setUndoStack] = useState<{ bet: TaiXiuBetType; amount: number }[]>([]);
-  const [guestConfirmed, setGuestConfirmed] = useState<{
-    roundId: string;
-    bets: TaiXiuBets;
-  } | null>(null);
+  const [guestTicket, setGuestTicket] = useState<GuestLiveTicket<TaiXiuBets> | null>(() => loadGuestTicket<TaiXiuBets>(tableId));
+  const [localServerTicket, setLocalServerTicket] = useState<LiveBetTicket | null>(null);
   const [busy, setBusy] = useState(false);
   const [betMsg, setBetMsg] = useState<string | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [openedRound, setOpenedRound] = useState<string>('');
   const { throwChip, layer: chipLayer, delayMs: chipDelay } = useChipThrow();
   const chipRefs: ChipRefs = useRef({});
+  const settledGuestRounds = useRef(new Set<string>());
+  const autoConfirmRound = useRef<string | null>(null);
+  const preRevealBalRef = useRef<{ roundId: string; balance: number } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -92,22 +94,90 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
     setUndoStack([]);
     setChipClicks(0);
     setBetMsg(null);
+    setLocalServerTicket((prev) => (prev && prev.roundId === roundId ? prev : null));
   }, [roundId]);
+
+  useEffect(() => {
+    if (!roundId || !guestTicket || guestTicket.roundId === roundId) return;
+    if (guestTicket.settled) {
+      setGuestTicket(null);
+      clearGuestTicket(tableId);
+      return;
+    }
+    if (settledGuestRounds.current.has(guestTicket.roundId)) return;
+    let alive = true;
+    void apiGetLiveRoundResult(tableId, guestTicket.roundId).then((r) => {
+      if (!alive || !r.ok || !r.data?.ready || !r.data.roll) return;
+      if (settledGuestRounds.current.has(guestTicket.roundId)) return;
+      settledGuestRounds.current.add(guestTicket.roundId);
+      const s = settleTaiXiu(guestTicket.bets, r.data.roll);
+      if (s.totalReturn > 0) {
+        useWallet.getState().adjustBalance(s.totalReturn);
+        toast(`Đã cộng ${formatGold(s.totalReturn)} vàng từ phiên trước`);
+      }
+      clearGuestTicket(tableId);
+      setGuestTicket(null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [roundId, guestTicket, tableId]);
+
+  useEffect(() => {
+    if (phase === 'betting' && roundId) {
+      preRevealBalRef.current = { roundId, balance };
+    }
+  }, [phase, roundId, balance]);
 
   useEffect(() => {
     if (phase === 'betting' && secLeft > 0 && secLeft <= 3) playSfx('tick');
   }, [phase, secLeft]);
 
-  const serverTicket = useMemo(() => state?.myTickets.find((t) => t.roundId === roundId) ?? null, [state?.myTickets, roundId]);
-  const guestLocked = !!guestConfirmed && guestConfirmed.roundId === roundId;
+  const serverTicket = useMemo(() => {
+    const fromServer = state?.myTickets.find((t) => t.roundId === roundId) ?? null;
+    if (fromServer) return fromServer;
+    return localServerTicket && localServerTicket.roundId === roundId ? localServerTicket : null;
+  }, [state?.myTickets, localServerTicket, roundId]);
+  const guestLocked = !!guestTicket && guestTicket.roundId === roundId;
   const locked = !!serverTicket || guestLocked;
-  const shownBets: TaiXiuBets = serverTicket ? (serverTicket.bets as TaiXiuBets) : guestLocked ? guestConfirmed.bets : draftBets;
+  const confirmedBets: TaiXiuBets = serverTicket ? (serverTicket.bets as TaiXiuBets) : guestLocked ? guestTicket.bets : {};
+  const shownBets: TaiXiuBets = locked ? confirmedBets : phase === 'betting' ? draftBets : {};
   const draftStake = taiXiuTotalStake(draftBets);
-  const lockedStake = taiXiuTotalStake(shownBets);
+  const lockedStake = taiXiuTotalStake(confirmedBets);
   const revealed = phase === 'reveal' && openedRound === roundId && !!roll;
-  const settlement = revealed && roll && lockedStake > 0 ? settleTaiXiu(shownBets, roll) : null;
+  const settlement = useMemo(
+    () => (revealed && roll && lockedStake > 0 ? settleTaiXiu(confirmedBets, roll) : null),
+    [revealed, roll, lockedStake, confirmedBets],
+  );
+  const shownBalance =
+    phase === 'betting'
+      ? !locked && draftStake > 0
+        ? Math.max(0, balance - draftStake)
+        : undefined
+      : (phase === 'action' || (phase === 'reveal' && !revealed)) && preRevealBalRef.current?.roundId === roundId
+        ? preRevealBalRef.current.balance
+        : undefined;
+
+  useEffect(() => {
+    if (phase !== 'betting' && !locked && draftStake > 0) {
+      setDraftBets({});
+      setUndoStack([]);
+      setChipClicks(0);
+    }
+  }, [phase, locked, draftStake]);
 
   const onOpened = useCallback(() => setOpenedRound(roundId), [roundId]);
+
+  // Thanh toán ví ảo chế độ khách đúng 1 lần ngay khi mở bát
+  useEffect(() => {
+    if (!revealed || !roll || !guestLocked || !guestTicket || guestTicket.settled) return;
+    if (settledGuestRounds.current.has(roundId)) return;
+    settledGuestRounds.current.add(roundId);
+    const s = settleTaiXiu(guestTicket.bets, roll);
+    if (s.totalReturn > 0) useWallet.getState().adjustBalance(s.totalReturn);
+    clearGuestTicket(tableId);
+    setGuestTicket({ ...guestTicket, settled: true });
+  }, [revealed, roll, guestLocked, guestTicket, roundId, tableId]);
 
   // Âm thanh kết quả một lần mỗi phiên
   useEffect(() => {
@@ -158,26 +228,79 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
   };
 
   const confirmBets = async () => {
-    if (draftStake <= 0 || phase !== 'betting' || busy) return;
+    if (draftStake <= 0 || phase !== 'betting' || busy || locked) return;
     if (!auth.user) {
-      setGuestConfirmed({ roundId, bets: { ...draftBets } });
-      toast(`Đã chốt ${formatGold(draftStake)} vàng chơi thử`);
+      const currentBal = useWallet.getState().balance;
+      const err = validateTaiXiuBets(draftBets, currentBal, maxBet);
+      if (err) {
+        setBetMsg(err);
+        return;
+      }
+      try {
+        useWallet.getState().adjustBalance(-draftStake);
+      } catch (e) {
+        setBetMsg(e instanceof Error ? e.message : 'Không đủ vàng trong ví.');
+        return;
+      }
+      const nextTicket: GuestLiveTicket<TaiXiuBets> = {
+        tableId,
+        roundId,
+        bets: { ...draftBets },
+        totalStake: draftStake,
+        settled: false,
+      };
+      saveGuestTicket(nextTicket);
+      setGuestTicket(nextTicket);
+      preRevealBalRef.current = { roundId, balance: useWallet.getState().balance };
+      setDraftBets({});
+      setUndoStack([]);
+      setChipClicks(0);
+      setBetMsg(null);
+      toast(`Đã chốt cược ${formatGold(draftStake)} vàng`);
       return;
     }
     setBusy(true);
     try {
       const r = await apiPlaceLiveBet(tableId, roundId, draftBets as Record<string, number>);
       if (!r.ok || !r.data) {
+        if (r.status === 401) {
+          auth.clearStaleSession();
+          setBetMsg('Phiên đăng nhập vừa hết hạn. Đăng nhập lại hoặc bấm Chốt cược lần nữa để dùng ví trên máy.');
+          return;
+        }
         setBetMsg(r.error ?? 'Chưa chốt được cược. Thử lại trước khi bát đóng.');
         return;
       }
       auth.applyUserSnapshot(r.data.user);
+      setLocalServerTicket(r.data.ticket);
+      preRevealBalRef.current = { roundId, balance: r.data.user.balance };
       setDraftBets({});
       setUndoStack([]);
+      setChipClicks(0);
+      setBetMsg(null);
       toast(`Đã chốt cược ${formatGold(r.data.ticket.totalStake)} vàng`);
     } finally {
       setBusy(false);
     }
+  };
+
+  useEffect(() => {
+    if (phase === 'betting' && secLeft <= 1 && draftStake > 0 && !locked && !busy && roundId && autoConfirmRound.current !== roundId) {
+      autoConfirmRound.current = roundId;
+      void confirmBets();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, secLeft, draftStake, locked, busy, roundId]);
+
+  const handleBack = () => {
+    if (guestTicket && !guestTicket.settled && guestTicket.roundId === roundId && roll && !settledGuestRounds.current.has(roundId)) {
+      settledGuestRounds.current.add(roundId);
+      const s = settleTaiXiu(guestTicket.bets, roll);
+      if (s.totalReturn > 0) useWallet.getState().adjustBalance(s.totalReturn);
+      clearGuestTicket(tableId);
+      setGuestTicket({ ...guestTicket, settled: true });
+    }
+    go('taixiu-rooms');
   };
 
   const status = (() => {
@@ -191,11 +314,12 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
   return (
     <div className="giu-toi flex h-full flex-col bg-[radial-gradient(ellipse_at_50%_0%,#2d1712_0%,#140d0b_70%)] text-trung">
       <TableHeader
-        onBack={() => go('taixiu-rooms')}
+        onBack={handleBack}
         backLabel="Chọn bàn"
         title={state?.def.name ?? 'Tài Xỉu'}
         meta={clock ? `Phiên ${clock.roundInShoe}/${clock.roundsPerShoe}` : undefined}
         phase={state ? <PhasePill phase={phase} sec={secLeft} labels={TX_PHASE} /> : null}
+        balanceOverride={shownBalance}
         gain={revealed && settlement && settlement.net > 0 ? { key: roundId, net: settlement.net } : null}
         settings={
           <Segmented
@@ -288,7 +412,7 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
           <ChipRail
             value={chip}
             onChange={setChip}
-            balance={balance}
+            balance={phase === 'betting' && !locked ? Math.max(0, balance - draftStake) : balance}
             refs={chipRefs}
             allInHint={`Mỗi cửa tối đa ${shortGold(maxBet)}.`}
           />
@@ -326,7 +450,7 @@ export function TaiXiuLiveTable({ tableId }: { tableId: string }) {
           </div>
           {(betMsg || !auth.user) && (
             <p className={`w-full pb-1 text-[12px] sm:text-[13px] ${betMsg ? 'font-medium text-son-sang' : 'text-tro'}`} role={betMsg ? 'alert' : undefined}>
-              {betMsg ?? 'Bạn đang chơi thử: cược không trừ ví. Đăng nhập để chơi bằng ví của mình.'}
+              {betMsg ?? 'Đang chơi bằng ví vàng ảo trên máy này (tự động trừ/cộng khi chốt cược). Đăng nhập để đồng bộ nhiều thiết bị.'}
             </p>
           )}
         </div>

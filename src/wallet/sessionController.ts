@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/authStore';
 import { useBaccarat } from '../baccarat/store';
 import type { TableType } from '../baccarat/engine/baccarat.config';
 import { BACCARAT_CONFIG } from '../baccarat/engine/baccarat.config';
@@ -17,6 +18,10 @@ const restorers: Partial<Record<GameId, Restorer>> = {
 /** Game khác (Baccarat) đăng ký hàm khôi phục của mình. */
 export function registerRestorer(game: GameId, fn: Restorer): void {
   restorers[game] = fn;
+}
+
+function syncAuthBal(): void {
+  useAuth.getState().syncLocalBalance(useWallet.getState().balance);
 }
 
 /**
@@ -40,6 +45,7 @@ export function bootstrapSession(): void {
     useApp.getState().go(target);
   } else {
     w.leave('Phiên trước bị gián đoạn. Vàng còn trên bàn đã được trả đủ về ví.');
+    syncAuthBal();
   }
 }
 
@@ -52,6 +58,7 @@ export function enterTienLen(config: TableConfig, amount: number): void {
     botLevel: config.botLevel,
     endMode: config.endMode,
   });
+  syncAuthBal();
   const session = useWallet.getState().session;
   const tl = useTienLen.getState();
   tl.openTable(config, amount, session?.id ?? null);
@@ -67,6 +74,7 @@ export function leaveTienLen(): void {
     w.setTableGold(tl.seats[0].gold, tl.gamesPlayed);
   }
   useWallet.getState().leave();
+  syncAuthBal();
   tl.closeTable();
   clearTienLenSnapshot();
   useApp.getState().go('lobby');
@@ -77,6 +85,7 @@ export function addGoldTienLen(amount: number): void {
   const tl = useTienLen.getState();
   if (tl.inProgress()) throw new Error('Chỉ thêm vàng được giữa hai ván.');
   useWallet.getState().addToTable(amount);
+  syncAuthBal();
   tl.addHumanGold(amount);
 }
 
@@ -84,6 +93,7 @@ export function addGoldTienLen(amount: number): void {
 export function enterBaccarat(tableType: TableType, amount: number): void {
   const w = useWallet.getState();
   w.buyIn('baccarat', amount, minBuyIn('baccarat', BACCARAT_CONFIG.limits.mainMin), { tableType });
+  syncAuthBal();
   const session = useWallet.getState().session;
   useBaccarat.getState().open(tableType, amount, session?.id ?? null);
   useApp.getState().go('baccarat');
@@ -97,6 +107,7 @@ export function leaveBaccarat(): void {
   const w = useWallet.getState();
   if (t && w.session && w.session.game === 'baccarat') w.setTableGold(t.tableGold, t.coupsPlayed);
   useWallet.getState().leave();
+  syncAuthBal();
   useBaccarat.getState().close();
   useApp.getState().go('lobby');
 }
@@ -161,6 +172,7 @@ export function leaveActiveSession(): void {
     }
     clearTienLenSnapshot();
     useWallet.getState().leave();
+    syncAuthBal();
     return;
   }
   if (s.game === 'baccarat') {
@@ -175,11 +187,13 @@ export function leaveActiveSession(): void {
     }
   }
   useWallet.getState().leave();
+  syncAuthBal();
 }
 
 export function addGoldBaccarat(amount: number): void {
   const b = useBaccarat.getState();
   if (!b.canAddGold()) throw new Error('Chỉ thêm vàng được giữa hai ván.');
   useWallet.getState().addToTable(amount);
+  syncAuthBal();
   b.addGold(amount);
 }

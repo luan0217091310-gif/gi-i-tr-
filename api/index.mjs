@@ -3878,7 +3878,7 @@ var LIVE_TABLES = [
   {
     id: "bac-vip",
     game: "baccarat",
-    name: "Baccarat VIP H\u1EEFu Lu\xE2n",
+    name: "Baccarat VIP Ho\xE0ng Kim",
     subtitle: "Kh\xF4ng hoa h\u1ED3ng \xB7 B\xE0n VIP t\u1ED1i \u0111a 5M",
     tableType: "noCommission",
     minBet: 5e4,
@@ -4138,7 +4138,7 @@ var TienLenRoomManager = class {
       { code: "TL1000", title: "B\xE0n T\u1EADp S\u1EF1", bet: 1e3, max: 4 },
       { code: "TL5000", title: "B\xE0n Ph\u1ED5 Th\xF4ng", bet: 5e3, max: 4 },
       { code: "TL20K", title: "B\xE0n \u0110\u1EA1i Gia", bet: 2e4, max: 4 },
-      { code: "TL100K", title: "B\xE0n VIP H\u1EEFu Lu\xE2n", bet: 1e5, max: 4 }
+      { code: "TL100K", title: "B\xE0n VIP Ho\xE0ng Kim", bet: 1e5, max: 4 }
     ];
     for (const p of presets) {
       if (!this.rooms.has(p.code)) {
@@ -5454,6 +5454,21 @@ function createApiHandler(dbPath) {
           return;
         }
         sendJson(res, 404, { ok: false, error: "Kh\xF4ng t\xECm th\u1EA5y b\xE0n Live." });
+        return;
+      }
+      if (method === "GET" && path === "/api/live/result") {
+        const tableId = url.searchParams.get("tableId") ?? "";
+        const roundId = url.searchParams.get("roundId") ?? "";
+        const outcome = getLiveRoundResult(tableId, roundId, Date.now());
+        if (!outcome) {
+          sendJson(res, 404, { ok: false, error: "Kh\xF4ng t\xECm th\u1EA5y phi\xEAn c\u01B0\u1EE3c." });
+          return;
+        }
+        if (!outcome.ready) {
+          sendJson(res, 200, { ok: true, data: { ready: false, game: outcome.game, tableType: outcome.tableType } });
+          return;
+        }
+        sendJson(res, 200, { ok: true, data: outcome });
         return;
       }
       if (method === "POST" && path === "/api/live/bet") {

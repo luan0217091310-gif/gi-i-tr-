@@ -1040,6 +1040,22 @@ export function createApiHandler(dbPath: string) {
         return;
       }
 
+      if (method === 'GET' && path === '/api/live/result') {
+        const tableId = url.searchParams.get('tableId') ?? '';
+        const roundId = url.searchParams.get('roundId') ?? '';
+        const outcome = getLiveRoundResult(tableId, roundId, Date.now());
+        if (!outcome) {
+          sendJson(res, 404, { ok: false, error: 'Không tìm thấy phiên cược.' });
+          return;
+        }
+        if (!outcome.ready) {
+          sendJson(res, 200, { ok: true, data: { ready: false, game: outcome.game, tableType: outcome.tableType } });
+          return;
+        }
+        sendJson(res, 200, { ok: true, data: outcome });
+        return;
+      }
+
       if (method === 'POST' && path === '/api/live/bet') {
         const auth = authFromReq(req);
         if (!auth) {

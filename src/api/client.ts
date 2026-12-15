@@ -205,6 +205,39 @@ export const apiClaimReward = (kind: 'checkin' | 'luckyBox' | 'mission' | 'refil
 
 export const apiGetLedger = () => apiFetch<{ balance: number; tableGold: number; ledger: LedgerEntry[] }>('/api/wallet/ledger');
 
+export const apiWalletBuyIn = (
+  game: 'tienlen' | 'baccarat' | 'taixiu',
+  amount: number,
+  minimum: number,
+  options?: Record<string, string | number | boolean>,
+  idempotencyKey = makeRequestId('w_in'),
+) =>
+  apiFetch<WalletState>('/api/wallet/buy-in', {
+    method: 'POST',
+    idempotencyKey,
+    body: JSON.stringify({ game, amount, minimum, options }),
+  });
+
+export const apiWalletAddGold = (amount: number, idempotencyKey = makeRequestId('w_add')) =>
+  apiFetch<WalletState>('/api/wallet/add-gold', {
+    method: 'POST',
+    idempotencyKey,
+    body: JSON.stringify({ amount }),
+  });
+
+export const apiWalletSetTableGold = (gold: number, games?: number) =>
+  apiFetch<WalletState>('/api/wallet/set-table-gold', {
+    method: 'POST',
+    body: JSON.stringify({ gold, games }),
+  });
+
+export const apiWalletLeave = (note?: string, idempotencyKey = makeRequestId('w_out')) =>
+  apiFetch<{ wallet: WalletState }>('/api/wallet/leave', {
+    method: 'POST',
+    idempotencyKey,
+    body: JSON.stringify({ note }),
+  });
+
 export const apiGetLeaderboard = (mode: 'vip' | 'skill' = 'vip') =>
   apiFetch<LeaderboardEntry[]>(`/api/leaderboard?mode=${mode}`);
 
@@ -224,6 +257,15 @@ export const apiGetLiveBaccarat = (id: string) =>
 
 export const apiGetLiveTaiXiu = (id: string) =>
   apiFetch<LiveTaiXiuState & { myTickets: LiveBetTicket[]; user: PublicProfile | null }>(`/api/live/table?id=${encodeURIComponent(id)}`);
+
+export const apiGetLiveRoundResult = (tableId: string, roundId: string) =>
+  apiFetch<{
+    ready: boolean;
+    game: 'baccarat' | 'taixiu';
+    tableType?: 'commission' | 'noCommission';
+    coup?: NonNullable<LiveBaccaratState['currentCoup']>;
+    roll?: NonNullable<LiveTaiXiuState['currentRoll']>;
+  }>(`/api/live/result?tableId=${encodeURIComponent(tableId)}&roundId=${encodeURIComponent(roundId)}`);
 
 export const apiPlaceLiveBet = (tableId: string, roundId: string, bets: Record<string, number>, idempotencyKey = makeRequestId('lbet')) =>
   apiFetch<{ ticket: LiveBetTicket; user: PublicProfile }>('/api/live/bet', {

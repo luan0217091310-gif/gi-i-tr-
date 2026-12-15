@@ -226,7 +226,7 @@ export function BaccaratTable({
         backLabel="Rời bàn"
         title="Baccarat · Bàn học"
         meta={`${TABLE_LABEL[table.tableType]} · Shoe #${table.shoe.number} · còn ${table.shoe.cards.length - table.shoe.pos} lá`}
-        balanceOverride={table.tableGold}
+        balanceOverride={remainingGold}
         gain={isFreshResult && win && win.amount > 0 ? { key: String(win.key), net: win.amount } : null}
         settings={
           <div className="space-y-3">

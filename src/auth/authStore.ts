@@ -46,6 +46,10 @@ interface AuthStore {
   logout: () => Promise<void>;
   updateProfile: (patch: { displayName?: string; avatarVariant?: number; avatarImage?: string | null }) => Promise<{ ok: boolean; error?: string }>;
   applyUserSnapshot: (u: PublicProfile | null) => void;
+  /** Đồng bộ số dư trên giao diện khi chơi bàn tự chia / Tiến Lên máy lúc đang đăng nhập. */
+  syncLocalBalance: (balance: number) => void;
+  /** Dọn phiên đã hết hạn trên server (tránh kẹt lỗi 401 khi server khởi động lại). */
+  clearStaleSession: () => void;
 }
 
 export const useAuth = create<AuthStore>((set, get) => ({
@@ -75,6 +79,18 @@ export const useAuth = create<AuthStore>((set, get) => ({
         });
       }
     }
+  },
+
+  syncLocalBalance: (balance) => {
+    const u = get().user;
+    if (!u) return;
+    const clean = Math.max(0, Math.floor(balance));
+    if (u.balance !== clean) set({ user: { ...u, balance: clean } });
+  },
+
+  clearStaleSession: () => {
+    setStoredToken(null);
+    set({ token: null, user: null, ledger: [] });
   },
 
   hydrateFromServer: async () => {
